@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>会議議事録＆決定事項・宿題（ToDo）管理ボード｜Notta代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ブラウザ内完結・外部送信なしで使える会議議事録＆決定事項・宿題（ToDo）管理ボードの無料体験版。Notta代替として文字起こし後の整理・共有・ToDo追跡を手元で完結できます。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Notta代替・無料体験版</span>
+          <h1 class="brand-title">
+            会議議事録＆決定事項・宿題（ToDo）管理ボード｜Notta代替・動作体験版
+          </h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewBtn">
+            ＋ 新規議事録を作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存先：ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm hidden" id="barReconnectBtn">
+            前回のフォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="barConnectBtn">
+            ローカルフォルダ自動保存を設定
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        本アプリは<strong>ブラウザ内完結・外部送信なし</strong>で動作します（データはお使いのブラウザまたは任意で指定したローカルフォルダに保存されます）。音声ファイルの自動文字起こし機能は搭載しておらず、<strong>Whisper・Gemini・OS標準の音声入力等を併用して作成した文字起こしテキストを貼り付けて整理・ToDo管理する</strong>運用を想定しています。ご利用は自己責任となり、個別サポート対象外です。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="list" aria-pressed="true">
+          議事録一覧・ToDoボード
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-pressed="false">
+          議事録登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-pressed="false">
+          テンプレート・参加者マスタ
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-pressed="false">
+          データ保存・CSV・初期化
+        </button>
+      </nav>
+
+      <!-- Tab 1: List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="議事録サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総議事録数</div>
+            <div class="kpi-value" id="kpiTotal">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">共有済</div>
+            <div class="kpi-value is-primary" id="kpiShared">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未完了ToDo件数</div>
+            <div class="kpi-value is-warning" id="kpiOpenTodos">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">今月の会議数</div>
+            <div class="kpi-value" id="kpiThisMonth">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">絞り込み・検索</h2>
+              <p class="card-subtitle">
+                会議タイトル・参加者・要点メモ・決定事項・宿題から横断検索できます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="resetFiltersBtn">条件クリア</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="searchInput">キーワード検索</label>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="例：定例、佐藤、見積、FAQ..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterCategory">会議種別</label>
+              <select id="filterCategory">
+                <option value="">すべての種別</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">ステータス</label>
+              <select id="filterStatus">
+                <option value="">すべて</option>
+                <option value="共有済">共有済</option>
+                <option value="確認待ち">確認待ち</option>
+                <option value="下書き">下書き</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterTodo">ToDo状況</label>
+              <select id="filterTodo">
+                <option value="">すべて</option>
+                <option value="open">未完了ToDoあり</option>
+                <option value="done">ToDo完了済／なし</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="sortSelect">並び順</label>
+              <select id="sortSelect">
+                <option value="date_desc">開催日：新しい順</option>
+                <option value="date_asc">開催日：古い順</option>
+                <option value="updated_desc">更新日時：新しい順</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="statusChips" aria-label="ステータスクイック絞り込み"></div>
+        </div>
+
+        <div class="list-summary-row">
+          <span class="list-count-text" id="listCountText">表示中：0件</span>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm" id="expandAllBtn">すべて展開</button>
+            <button type="button" class="btn btn-sm" id="collapseAllBtn">すべて折りたたむ</button>
+          </div>
+        </div>
+
+        <div class="record-list" id="recordList"></div>
+      </section>
+
+      <!-- Tab 2: Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="formHeading">新規議事録の作成</h2>
+              <p class="card-subtitle">
+                WhisperやGemini等で書き起こしたテキストや会議メモを貼り付け、決定事項と次回アクションを整理します。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="editBanner">
+            <span id="editBannerText">議事録を編集中です</span>
+            <button type="button" class="btn btn-sm" id="cancelEditBtn">
+              編集をキャンセルして新規作成に戻る
+            </button>
+          </div>
+
+          <form id="minuteForm" novalidate>
+            <input type="hidden" id="minuteId" />
+
+            <div class="template-bar">
+              <div class="field-group">
+                <label class="field-label" for="templateApplySelect">
+                  テンプレートから要点メモひな形を挿入（任意）
+                </label>
+                <div class="template-bar-controls">
+                  <select id="templateApplySelect">
+                    <option value="">テンプレートを選択...</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="applyTemplateBtn">
+                    ひな形を挿入
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="inputTitle">
+                  会議タイトル<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inputTitle"
+                  required
+                  placeholder="例：週次プロダクト開発定例（12月第2週）"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputDate">
+                  開催日<span class="req">*</span>
+                </label>
+                <input type="date" id="inputDate" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputCategory">
+                  会議種別<span class="req">*</span>
+                </label>
+                <select id="inputCategory" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputStatus">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="inputStatus" required>
+                  <option value="共有済">共有済</option>
+                  <option value="確認待ち">確認待ち</option>
+                  <option value="下書き">下書き</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputParticipants"
+                  >参加者（カンマ・読点区切り）</label
+                >
+                <input
+                  type="text"
+                  id="inputParticipants"
+                  placeholder="例：佐藤 健一, 鈴木 美咲, 高橋 蓮"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <span class="field-label">参加者マスタからワンクリック追加</span>
+                <div class="participant-picker" id="participantPicker"></div>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="inputTranscript">文字起こし・要点メモ</label>
+                <textarea
+                  id="inputTranscript"
+                  rows="6"
+                  placeholder="WhisperやGemini等の音声入力・文字起こしテキスト、または会議の要点メモを貼り付けてください。"
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputDecisions"
+                  >決定事項（改行区切り・1行1件）</label
+                >
+                <textarea
+                  id="inputDecisions"
+                  rows="5"
+                  placeholder="例：&#10;新UIのリリース日を12月18日に確定する&#10;ヘルプページの文言修正は今週中に反映する"
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputTodos">
+                  次回アクション・宿題（改行区切り・1行1件）
+                </label>
+                <textarea
+                  id="inputTodos"
+                  rows="5"
+                  placeholder="例：&#10;佐藤：見積書の改訂版を12/5までに送付&#10;高橋：ステージング環境の負荷テストを実施&#10;※先頭に [x] を付けると完了済みとして登録できます"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="submitMinuteBtn">
+                議事録を保存する
+              </button>
+              <button type="button" class="btn" id="resetFormBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <!-- Meeting Type Templates -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">会議種別テンプレート</h2>
+                <p class="card-subtitle">
+                  種別ごとの定型アジェンダ・要約プロンプトひな形を管理します。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="templateList"></div>
+
+            <form class="master-form" id="templateForm" novalidate>
+              <input type="hidden" id="templateId" />
+              <div class="edit-banner hidden" id="templateEditBanner">
+                <span id="templateEditBannerText">テンプレートを編集中</span>
+                <button type="button" class="btn btn-sm" id="cancelTemplateEditBtn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="templateName">
+                  種別名<span class="req">*</span>
+                </label>
+                <input type="text" id="templateName" required placeholder="例：定例、商談、1on1" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="templatePrompt">
+                  定型アジェンダ・プロンプトひな形<span class="req">*</span>
+                </label>
+                <textarea
+                  id="templatePrompt"
+                  rows="5"
+                  required
+                  placeholder="例：&#10;【アジェンダ】&#10;1. 前回ToDoの進捗確認&#10;2. 今週の共有事項&#10;3. 課題と決定事項"
+                ></textarea>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="submitTemplateBtn">
+                  テンプレートを追加
+                </button>
+                <button type="button" class="btn btn-sm" id="resetTemplateBtn">クリア</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Participants Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">参加者マスタ</h2>
+                <p class="card-subtitle">
+                  よく会議に参加するメンバーを登録しておくと、作成画面からワンクリックで追加できます。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="participantList"></div>
+
+            <form class="master-form" id="participantForm" novalidate>
+              <input type="hidden" id="participantId" />
+              <div class="edit-banner hidden" id="participantEditBanner">
+                <span id="participantEditBannerText">参加者を編集中</span>
+                <button type="button" class="btn btn-sm" id="cancelParticipantEditBtn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="participantName">
+                  氏名<span class="req">*</span>
+                </label>
+                <input type="text" id="participantName" required placeholder="例：佐藤 健一" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="participantRole">
+                  役職・部署<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="participantRole"
+                  required
+                  placeholder="例：営業部 マネージャー"
+                />
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="submitParticipantBtn">
+                  参加者を追加
+                </button>
+                <button type="button" class="btn btn-sm" id="resetParticipantBtn">クリア</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data Management -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                すべてのデータはお使いの端末内のみで管理されます。定期的なJSONバックアップをおすすめします。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>ローカルフォルダ自動保存（File System Access API）</h3>
+              <p id="fsSupportDesc">
+                対応ブラウザ（Chrome / Edge 等）では、任意のPCフォルダを指定して
+                <code>notta-daitai-data.json</code>
+                へ毎回自動保存できます。未対応ブラウザや未接続時は自動的に localStorage
+                へ保存されます。
+              </p>
+              <p class="fs-state-line" id="fsStateLine">現在の状態：localStorage保存</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="dataConnectFolderBtn">
+                  保存先フォルダを選択
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="dataReconnectFolderBtn">
+                  前回のフォルダへ再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="dataSaveNowBtn">
+                  今すぐフォルダへ保存
+                </button>
+                <button type="button" class="btn btn-danger btn-sm hidden" id="dataDisconnectBtn">
+                  接続解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSVエクスポート（UTF-8 BOM付き）</h3>
+              <p>
+                全議事録データを Excel やスプレッドシートで文字化けせず開ける UTF-8 BOM付き CSV
+                ファイルとしてダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ＆復元</h3>
+              <p>
+                議事録・会議種別テンプレート・参加者マスタをまるごと JSON 形式で保存・復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportJsonBtn">
+                  JSONバックアップ保存
+                </button>
+                <label class="btn btn-sm file-btn-label" for="importJsonInput">
+                  JSONから復元
+                </label>
+                <input
+                  type="file"
+                  id="importJsonInput"
+                  accept=".json,application/json"
+                  class="sr-only"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプル再投入・全データ初期化</h3>
+              <p>
+                体験用のサンプルデータ（議事録6件・テンプレート3件・参加者4名）に戻すか、全データを0件にリセットします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="resetAllDataBtn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/notta-ai-jisaku-daitai">Notta代替ツールの解説記事へ</a>
+          <a href="/app-kaihatsu">自作アプリ・体験版一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズ研究室</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作し、入力内容が外部サーバーへ送信されることはありません（localStorage
+          または任意指定のローカルフォルダに保存されます）。音声ファイルの自動文字起こし機能は含まれておらず、Whisper・Gemini・OS標準の音声入力等を併用して取得したテキストを貼り付けて整理する想定です。ご利用は自己責任でお願いいたします。また、本無料体験版は個別サポート対象外です。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

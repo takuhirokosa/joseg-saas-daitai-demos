@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>法人メール配信文面＆取引先リスト・配信履歴ボード｜配配メール代替・動作体験版</title>
+    <meta
+      name="description"
+      content="配配メールの代替として、法人向けメール配信文面の作成・差し込みプレビュー・取引先配信グループ管理・署名管理・配信履歴管理をブラウザ内完結で体験できる無料デモアプリです。"
+    />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">配配メール代替・無料体験版</span>
+          <h1 class="brand-title">法人メール配信文面＆取引先リスト・配信履歴ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="btnHeaderNew">
+            ＋ 新規配信企画を作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存先：ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="btnQuickConnectFolder">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="btnQuickReconnectFolder">
+            保存フォルダに再接続
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意（動作体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ送信されません（お使いのブラウザまたは選択フォルダ内に保存されます）。また、本デモは配信企画・文面・取引先リスト・署名の管理とコピー体験用であり、<strong>実際のメール一斉配信機能は含まれていません</strong>。実運用で一斉配信を行う場合は、<strong
+          >Resend や Amazon SES 等の配信API連携</strong
+        >が別途必要です。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="list">📋 配信履歴・一覧</button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ 配信企画の作成・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">
+          🗂️ 配信先グループ・署名マスタ
+        </button>
+        <button type="button" class="tab-btn" data-tab="data">
+          💾 データ保存・CSV/JSON・初期化
+        </button>
+      </nav>
+
+      <!-- Tab 1: List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="配信サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総配信企画数</div>
+            <div class="kpi-value" id="kpiTotalCampaigns">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">配信済</div>
+            <div class="kpi-value is-primary" id="kpiSentCount">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">配信予約中</div>
+            <div class="kpi-value is-warning" id="kpiScheduledCount">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">対象リスト総件数</div>
+            <div class="kpi-value" id="kpiTotalRecipients">0 件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filterKeyword">キーワード検索</label>
+              <input
+                type="text"
+                id="filterKeyword"
+                placeholder="件名・本文・担当者・メモ・グループ名で絞り込み"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterGroup">対象配信グループ</label>
+              <select id="filterGroup">
+                <option value="">すべてのグループ</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">ステータス</label>
+              <select id="filterStatus">
+                <option value="">すべてのステータス</option>
+                <option value="下書き">下書き</option>
+                <option value="承認待ち">承認待ち</option>
+                <option value="配信予約">配信予約</option>
+                <option value="配信済">配信済</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <button type="button" class="btn" id="btnResetFilters">条件クリア</button>
+            </div>
+          </div>
+
+          <div class="status-chips" id="statusChips" aria-label="ステータス絞り込み"></div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="listResultCount">0 件表示</span>
+        </div>
+
+        <div class="record-list" id="campaignList"></div>
+      </section>
+
+      <!-- Tab 2: Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="campaignFormTitle">新規配信企画の作成</h2>
+              <p class="card-subtitle">
+                件名・対象配信グループ・本文（差し込みタグ対応）を登録します。保存後は一覧から1クリックで件名＋本文をコピーできます。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="campaignEditBanner">
+            <span id="campaignEditBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="btnCancelCampaignEdit">
+              編集をキャンセルして新規作成に戻る
+            </button>
+          </div>
+
+          <form id="campaignForm" novalidate>
+            <input type="hidden" id="campaignId" />
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="campaignSubject">
+                  配信件名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="campaignSubject"
+                  required
+                  placeholder="例：【ご案内】新機能アップデートおよびオンライン説明会のお知らせ"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="campaignGroupId">対象配信グループ</label>
+                <select id="campaignGroupId"></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="campaignScheduledDate">配信予定日</label>
+                <input type="date" id="campaignScheduledDate" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="campaignStatus">ステータス</label>
+                <select id="campaignStatus">
+                  <option value="下書き">下書き</option>
+                  <option value="承認待ち">承認待ち</option>
+                  <option value="配信予約">配信予約</option>
+                  <option value="配信済">配信済</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="campaignRecipientCount">配信対象件数</label>
+                <input
+                  type="number"
+                  id="campaignRecipientCount"
+                  min="0"
+                  step="1"
+                  placeholder="例：420"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="campaignOwner">担当者</label>
+                <input type="text" id="campaignOwner" placeholder="例：田中 美咲" />
+              </div>
+
+              <div class="field-group form-full">
+                <div class="body-label-row">
+                  <label class="field-label" for="campaignBody">
+                    本文（<code>{{会社名}}</code>・<code>{{担当者名}}</code> 差し込み対応）<span
+                      class="req"
+                      >*</span
+                    >
+                  </label>
+                  <div class="btn-row">
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-secondary"
+                      data-insert-tag="{{会社名}}"
+                    >
+                      ＋ {{会社名}}
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-secondary"
+                      data-insert-tag="{{担当者名}}"
+                    >
+                      ＋ {{担当者名}}
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  id="campaignBody"
+                  rows="10"
+                  required
+                  placeholder="{{会社名}}&#10;{{担当者名}} 様&#10;&#10;いつも大変お世話になっております。"
+                ></textarea>
+
+                <div class="signature-insert-bar">
+                  <select id="signatureInsertSelect" aria-label="挿入する署名を選択"></select>
+                  <button type="button" class="btn btn-sm" id="btnInsertSignature">
+                    署名を本文末尾に挿入
+                  </button>
+                </div>
+              </div>
+
+              <div class="field-group form-full">
+                <div class="preview-box">
+                  <div class="preview-header">
+                    <strong>差し込みプレビュー</strong>
+                    <span class="preview-hint">
+                      サンプル値：株式会社サンプル商事 ／ 山田 太郎
+                    </span>
+                  </div>
+                  <div class="preview-subject" id="mergePreviewSubject">（件名未入力）</div>
+                  <pre class="preview-body" id="mergePreviewBody">
+（本文を入力すると差し込み後のイメージが表示されます）</pre
+                  >
+                </div>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="campaignMemo">社内メモ</label>
+                <textarea
+                  id="campaignMemo"
+                  rows="3"
+                  placeholder="承認条件・配信時の注意点・リンク先URL確認メモなど"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="btnSaveCampaign">
+                新規配信企画を保存
+              </button>
+              <button type="button" class="btn" id="btnResetCampaignForm">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <!-- Delivery Group Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">配信先グループマスタ</h2>
+                <p class="card-subtitle">
+                  取引先セグメントと想定件数を管理します。配信企画の作成・絞り込みに即時反映されます。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="groupMasterList"></div>
+
+            <form class="master-form" id="groupForm" novalidate>
+              <input type="hidden" id="groupEditId" />
+              <div class="edit-banner hidden" id="groupEditBanner">
+                <span id="groupEditBannerText">グループを編集中</span>
+                <button type="button" class="btn btn-sm" id="btnCancelGroupEdit">キャンセル</button>
+              </div>
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label class="field-label" for="groupName">
+                    グループ名<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="groupName"
+                    required
+                    placeholder="例：既存導入企業（全プラン契約中）"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="groupExpectedCount">想定件数</label>
+                  <input type="number" id="groupExpectedCount" min="0" step="1" placeholder="420" />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="groupNote">属性メモ</label>
+                <input
+                  type="text"
+                  id="groupNote"
+                  placeholder="例：更新案内・機能アップデート通知向けの契約中担当者"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btnSaveGroup">
+                  グループを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Signature Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">法人メール署名・定型フッター</h2>
+                <p class="card-subtitle">
+                  部署別署名や配信停止案内フッターを管理します。本文作成画面から1クリックで挿入できます。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="signatureMasterList"></div>
+
+            <form class="master-form" id="signatureForm" novalidate>
+              <input type="hidden" id="signatureEditId" />
+              <div class="edit-banner hidden" id="signatureEditBanner">
+                <span id="signatureEditBannerText">署名を編集中</span>
+                <button type="button" class="btn btn-sm" id="btnCancelSignatureEdit">
+                  キャンセル
+                </button>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="signatureName">
+                  署名名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="signatureName"
+                  required
+                  placeholder="例：営業部 標準署名（ご案内用）"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="signatureBody">
+                  署名本文<span class="req">*</span>
+                </label>
+                <textarea
+                  id="signatureBody"
+                  rows="5"
+                  required
+                  placeholder="--------------------------&#10;株式会社〇〇 営業部&#10;TEL: 03-0000-0000"
+                ></textarea>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btnSaveSignature">
+                  署名を追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>ローカルフォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge 等の対応ブラウザでは、PC上の任意フォルダを選択すると
+              <code>haihaimail-daitai-data.json</code>
+              へ自動保存されます。非対応ブラウザや未設定時はブラウザ内の localStorage
+              に自動保存されます。
+            </p>
+            <p class="data-meta" id="folderDetailStatus">
+              現在の保存モード：localStorage（ブラウザ内保存）
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btnSelectFolder">
+                保存フォルダを選択
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btnReconnectFolder">
+                フォルダに再接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btnDisconnectFolder">
+                フォルダ連携を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>CSVエクスポート（UTF-8 BOM付き）</h3>
+            <p>
+              配信企画一覧を Excel で文字化けしにくい UTF-8 BOM 付き CSV
+              形式でダウンロードします。社内承認や配信実績レポートの共有に便利です。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnExportCsv">
+                配信履歴をCSV出力
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>JSONバックアップ・復元</h3>
+            <p>
+              配信企画・配信先グループ・署名の全データを JSON
+              ファイルとして書き出し、別の端末やブラウザへ復元できます（復元時は上書き確認を行います）。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnExportJson">
+                JSONバックアップを保存
+              </button>
+              <label class="btn btn-sm file-btn" for="inputImportJson">
+                JSONから復元
+                <input
+                  type="file"
+                  id="inputImportJson"
+                  accept=".json,application/json"
+                  class="sr-only"
+                />
+              </label>
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>サンプルデータ再投入・全データ初期化</h3>
+            <p>
+              デモ用のサンプルデータ（配信企画6件・グループ4件・署名3件）へ戻すか、すべてのデータを0件へ初期化します。いずれも実行前に確認ダイアログが表示されます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="btnReseedSample">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btnResetAll">
+                全データを0件に初期化
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/haihaimail-ai-jisaku-daitai">← 解説記事へ戻る</a>
+          <a href="/app-kaihatsu">自社向けアプリ開発のご相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本アプリはブラウザ内完結の無料動作体験版です。入力データは外部サーバーへ送信されません。実際の法人メール一斉配信を行うには、Resend
+          や Amazon SES
+          等の配信API連携および送信ドメイン認証（SPF/DKIM/DMARC）設定が別途必要です。本ツールの利用は自己責任とし、個別サポートおよび動作保証の対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

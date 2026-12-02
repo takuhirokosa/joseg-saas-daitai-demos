@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FAQ作成＆問い合わせ受付・対応管理ボード｜Tayori代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Tayoriの代替としてブラウザ内だけで動作するFAQ作成・問い合わせ受付・対応管理ボードの無料体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Tayori代替・無料体験版</span>
+          <h1 class="brand-title">FAQ作成＆問い合わせ受付・対応管理ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-new">
+            ＋ 新規問い合わせ登録
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-header-export-faq">
+            公開FAQ HTMLコピー
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm hidden" id="btn-reconnect-folder">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-connect-folder-bar">
+            保存先フォルダを選択
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        本アプリは<strong>ブラウザ内完結・外部送信なし</strong>で動作する体験版です。入力データはお使いの端末内（localStorage
+        または選択フォルダ）にのみ保存され、このURLをお客様へ送っても問い合わせは届きません。公開FAQや受信フォームを本番公開するには、静的ホスティング＆クラウドDB接続が必要です。ご利用は自己責任とし、個別サポート対象外となります。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="list">
+          1. 問い合わせ一覧・FAQ書き出し
+        </button>
+        <button type="button" class="tab-btn" data-tab="form">2. 問い合わせ登録・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">3. FAQ・マスタ管理</button>
+        <button type="button" class="tab-btn" data-tab="data">4. データ保存・バックアップ</button>
+      </nav>
+
+      <!-- Tab 1: 問い合わせ一覧・FAQ書き出し -->
+      <section class="tab-panel" data-panel="list" id="panel-list">
+        <div class="kpi-grid" id="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">公開FAQ数</div>
+            <div class="kpi-value is-primary" id="kpi-faq-count">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未対応問い合わせ</div>
+            <div class="kpi-value is-danger" id="kpi-open-count">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">対応中</div>
+            <div class="kpi-value is-warning" id="kpi-progress-count">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">解決済</div>
+            <div class="kpi-value is-success" id="kpi-done-count">0件</div>
+          </div>
+        </div>
+
+        <div class="card faq-export-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">公開FAQ 1クリックHTML書き出し</h2>
+              <p class="card-subtitle" id="faq-export-summary">
+                公開状態のFAQをアコーディオン付きHTMLとしてコピーまたはダウンロードできます。
+              </p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-copy-faq-html">
+                FAQ HTMLをコピー
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-download-faq-html">
+                FAQ HTMLをダウンロード
+              </button>
+              <button type="button" class="btn btn-sm" id="btn-toggle-faq-preview">
+                HTMLプレビュー表示
+              </button>
+            </div>
+          </div>
+          <div class="faq-preview-box hidden" id="faq-preview-box">
+            <textarea
+              id="faq-html-output"
+              class="code-textarea"
+              readonly
+              aria-label="書き出し用FAQ HTMLコード"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">問い合わせ検索・絞り込み</h2>
+            <button type="button" class="btn btn-sm" id="btn-reset-filters">条件をクリア</button>
+          </div>
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-keyword">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-keyword"
+                placeholder="件名・顧客名・メール・内容・メモ・ID..."
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-category">カテゴリ</label>
+              <select id="filter-category">
+                <option value="">すべてのカテゴリ</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="">すべてのステータス</option>
+                <option value="未対応">未対応</option>
+                <option value="対応中">対応中</option>
+                <option value="完了">完了</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-assignee">担当者</label>
+              <select id="filter-assignee">
+                <option value="">すべての担当者</option>
+              </select>
+            </div>
+          </div>
+          <div class="status-chips" id="status-chips" aria-label="ステータス絞り込み">
+            <button type="button" class="chip-btn active" data-status-chip="">すべて</button>
+            <button type="button" class="chip-btn" data-status-chip="未対応">
+              <span class="chip-dot dot-open"></span>未対応
+            </button>
+            <button type="button" class="chip-btn" data-status-chip="対応中">
+              <span class="chip-dot dot-progress"></span>対応中
+            </button>
+            <button type="button" class="chip-btn" data-status-chip="完了">
+              <span class="chip-dot dot-done"></span>完了
+            </button>
+          </div>
+        </div>
+
+        <div class="list-header-bar">
+          <span class="list-count-text" id="list-count-text">0件表示中</span>
+        </div>
+
+        <div class="record-list" id="inquiry-list"></div>
+      </section>
+
+      <!-- Tab 2: 問い合わせ登録・編集 -->
+      <section class="tab-panel hidden" data-panel="form" id="panel-form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="inquiry-form-heading">新規問い合わせ登録</h2>
+              <p class="card-subtitle">
+                受付した問い合わせ内容と対応ステータス・返信メモを記録・編集できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="inquiry-edit-banner">
+            <span id="inquiry-edit-banner-text">編集中：INQ-001</span>
+            <button type="button" class="btn btn-sm" id="btn-cancel-inquiry-edit">
+              編集をキャンセルして新規作成へ
+            </button>
+          </div>
+
+          <form id="inquiry-form">
+            <input type="hidden" id="inquiry-id" />
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="inquiry-subject">
+                  件名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inquiry-subject"
+                  required
+                  placeholder="例：領収書の宛名変更と再発行のお願い"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inquiry-customer">
+                  顧客名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inquiry-customer"
+                  required
+                  placeholder="例：山田 太郎（株式会社サンプル）"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inquiry-email">メールアドレス</label>
+                <input type="email" id="inquiry-email" placeholder="例：yamada@example.co.jp" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inquiry-category">カテゴリ</label>
+                <select id="inquiry-category"></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inquiry-status">ステータス</label>
+                <select id="inquiry-status">
+                  <option value="未対応">未対応</option>
+                  <option value="対応中">対応中</option>
+                  <option value="完了">完了</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="inquiry-assignee">担当者</label>
+                <select id="inquiry-assignee"></select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="inquiry-content">
+                  問い合わせ内容<span class="req">*</span>
+                </label>
+                <textarea
+                  id="inquiry-content"
+                  required
+                  placeholder="お客様からの問い合わせ詳細を入力してください"
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="inquiry-reply-memo">返信メモ・対応履歴</label>
+                <textarea
+                  id="inquiry-reply-memo"
+                  placeholder="返信内容の下書きや社内共有メモを入力してください"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-submit-inquiry">
+                問い合わせを登録する
+              </button>
+              <button type="button" class="btn" id="btn-clear-inquiry-form">
+                入力内容をクリア
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: FAQ・マスタ管理 -->
+      <section class="tab-panel hidden" data-panel="master" id="panel-master">
+        <div class="master-grid">
+          <!-- 公開FAQ項目マスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">公開FAQ項目マスタ</h2>
+                <p class="card-subtitle">
+                  よくある質問（Q&A）の追加・編集・公開切替・削除を管理します。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="faq-master-list"></div>
+
+            <div class="edit-banner hidden" id="faq-edit-banner">
+              <span id="faq-edit-banner-text">FAQ編集中</span>
+              <button type="button" class="btn btn-sm" id="btn-cancel-faq-edit">
+                編集キャンセル
+              </button>
+            </div>
+
+            <form class="master-form" id="faq-master-form">
+              <h3 class="sub-heading" id="faq-form-heading">新規FAQを追加</h3>
+              <input type="hidden" id="faq-id" />
+              <div class="field-group">
+                <label class="field-label" for="faq-question">
+                  質問（Q）<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="faq-question"
+                  required
+                  placeholder="例：領収書はいつ発行されますか？"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="faq-answer">
+                  回答（A）<span class="req">*</span>
+                </label>
+                <textarea
+                  id="faq-answer"
+                  required
+                  placeholder="お客様に表示する回答本文を入力してください"
+                ></textarea>
+              </div>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="faq-category">カテゴリ</label>
+                  <select id="faq-category"></select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="faq-status">公開状態</label>
+                  <select id="faq-status">
+                    <option value="公開">公開</option>
+                    <option value="非公開">非公開</option>
+                  </select>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-faq">
+                  FAQを追加
+                </button>
+                <button type="button" class="btn btn-sm" id="btn-clear-faq-form">クリア</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- カテゴリ・担当者マスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">カテゴリ・担当者マスタ</h2>
+                <p class="card-subtitle">
+                  問い合わせやFAQで使うカテゴリと対応担当者を登録・編集します。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="entity-master-list"></div>
+
+            <div class="edit-banner hidden" id="entity-edit-banner">
+              <span id="entity-edit-banner-text">マスタ編集中</span>
+              <button type="button" class="btn btn-sm" id="btn-cancel-entity-edit">
+                編集キャンセル
+              </button>
+            </div>
+
+            <form class="master-form" id="entity-master-form">
+              <h3 class="sub-heading" id="entity-form-heading">新規カテゴリ・担当者を追加</h3>
+              <input type="hidden" id="entity-id" />
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="entity-name">
+                    名称<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="entity-name"
+                    required
+                    placeholder="例：解約・プラン変更 / 田中 健一"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="entity-type">
+                    種別<span class="req">*</span>
+                  </label>
+                  <select id="entity-type">
+                    <option value="カテゴリ">カテゴリ</option>
+                    <option value="担当者">担当者</option>
+                  </select>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-entity">
+                  マスタを追加
+                </button>
+                <button type="button" class="btn btn-sm" id="btn-clear-entity-form">クリア</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ保存・バックアップ -->
+      <section class="tab-panel hidden" data-panel="data" id="panel-data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                ローカルフォルダへの自動保存連携や、CSV/JSON書き出し・復元を行えます。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. フォルダ自動保存（File System Access API）</h3>
+              <p id="folder-sync-desc">
+                Chrome / Edge 等ではPC内の任意フォルダを選択すると、編集のたびに
+                <code>tayori-daitai-data.json</code>
+                へ自動保存します。未対応ブラウザでは localStorage へ自動保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-connect-folder">
+                  保存先フォルダを選択
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-save-folder-now">
+                  今すぐフォルダへ保存
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm hidden"
+                  id="btn-disconnect-folder"
+                >
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. CSVエクスポート（Excel対応・UTF-8 BOM付）</h3>
+              <p>
+                現在の問い合わせ一覧またはFAQ一覧を、Excelで文字化けしないUTF-8（BOM付き）CSVファイルとしてダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm"
+                  id="btn-export-inquiries-csv"
+                >
+                  問い合わせCSVをダウンロード
+                </button>
+                <button type="button" class="btn btn-sm" id="btn-export-faqs-csv">
+                  FAQ CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSONバックアップ・復元</h3>
+              <p>
+                問い合わせ・FAQ・カテゴリ・担当者の全データをJSONで保存、または別端末から復元できます（復元時は現在のデータを上書きします）。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">
+                  JSONバックアップ保存
+                </button>
+                <label class="btn btn-sm file-btn-label" for="input-import-json">
+                  JSONから復元
+                </label>
+                <input
+                  type="file"
+                  id="input-import-json"
+                  accept="application/json,.json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>4. サンプル再投入・全データ初期化</h3>
+              <p>
+                動作確認用のサンプルデータ（問い合わせ6件・FAQ5件・マスタ8件）を再投入するか、全データを0件に初期化できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="btn-reseed-sample">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/tayori-ai-jisaku-daitai">Tayori代替の解説記事へ戻る</a>
+          <a href="/app-kaihatsu">無料Webアプリ・業務ツール一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本ツールはブラウザ内完結・外部送信なしで動作する無料体験版です。公開FAQや受信フォームを外部のお客様向けに本番公開するには、静的ホスティングおよびクラウドDB・メール通知等への接続が必要です。本ツールの利用により生じた損害等については自己責任とし、個別サポートは対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

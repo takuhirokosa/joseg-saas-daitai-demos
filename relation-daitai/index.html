@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      複数チャネル問い合わせ＆二重返信防止ステータス管理ボード｜Re:lation代替・動作体験版
+    </title>
+    <meta
+      name="description"
+      content="メール・LINE・ECモール・電話の問い合わせを一元管理し、担当者割り当て・承認フローで二重返信を防ぐRe:lation代替の無料ブラウザ動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Re:lation代替・無料体験版</span>
+          <h1 class="brand-title">複数チャネル問い合わせ＆二重返信防止ステータス管理ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewInquiryBtn">
+            ＋ 新規問い合わせ登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存先：ブラウザ内（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="barConnectFolderBtn">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-warning btn-sm hidden" id="barReconnectFolderBtn">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="barDisconnectFolderBtn">
+            フォルダ連携を解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本ツールは<strong>ブラウザ内完結</strong>で動作し、入力データの<strong>外部送信は一切行いません</strong>（このURLをお客様へ送っても問い合わせは届きません）。メール・LINE・ECモールの自動受信や返信送信を統合するには別途API接続（GAS・Webhook・外部連携など）が必要です。実務利用は<strong>自己責任</strong>とし、<strong>個別サポート対象外</strong>となります。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. 問い合わせ一覧・対応ボード
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. 問い合わせ登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. テンプレ・マスタ管理
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ保存・入出力
+        </button>
+      </nav>
+
+      <!-- Tab 1: List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="対応状況サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総問い合わせ数</div>
+            <div class="kpi-value" id="kpiTotal">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未対応</div>
+            <div class="kpi-value is-danger" id="kpiPending">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">承認待ち</div>
+            <div class="kpi-value is-warning" id="kpiApproval">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">対応完了</div>
+            <div class="kpi-value is-primary" id="kpiDone">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">絞り込み・検索</h2>
+              <p class="card-subtitle">
+                担当者・ステータスを即時共有して二重返信・対応漏れを防止します
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="clearFiltersBtn">絞り込み解除</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="searchInput">キーワード検索</label>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="件名・顧客名・本文・返信案・ID..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterChannel">チャネル</label>
+              <select id="filterChannel">
+                <option value="">すべて</option>
+                <option value="メール">メール</option>
+                <option value="LINE">LINE</option>
+                <option value="ECモール">楽天・EC</option>
+                <option value="電話">電話</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">ステータス</label>
+              <select id="filterStatus">
+                <option value="">すべて</option>
+                <option value="未対応">未対応</option>
+                <option value="対応中">対応中</option>
+                <option value="承認待ち">承認待ち</option>
+                <option value="完了">完了</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterAssignee">担当者</label>
+              <select id="filterAssignee">
+                <option value="">すべて</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="quickStatusChips" aria-label="ステータス簡易フィルタ">
+            <button type="button" class="chip-btn active" data-status-chip="">すべて</button>
+            <button type="button" class="chip-btn" data-status-chip="未対応">
+              <span class="chip-dot dot-pending"></span>未対応
+            </button>
+            <button type="button" class="chip-btn" data-status-chip="対応中">
+              <span class="chip-dot dot-progress"></span>対応中
+            </button>
+            <button type="button" class="chip-btn" data-status-chip="承認待ち">
+              <span class="chip-dot dot-approval"></span>承認待ち
+            </button>
+            <button type="button" class="chip-btn" data-status-chip="完了">
+              <span class="chip-dot dot-done"></span>完了
+            </button>
+          </div>
+        </div>
+
+        <div class="list-meta-bar">
+          <span id="listCountText">表示中：0件</span>
+        </div>
+
+        <div id="inquiryList" class="record-list"></div>
+      </section>
+
+      <!-- Tab 2: Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="formHeading">新規問い合わせの登録</h2>
+              <p class="card-subtitle">
+                受信内容と返信案・社内コメントを登録し、担当者とステータスを管理します
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="inquiryEditBanner">
+            <span id="inquiryEditBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancelInquiryEditBtn">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="inquiryForm" novalidate>
+            <input type="hidden" id="inquiryId" />
+
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="inputSubject">
+                  件名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inputSubject"
+                  required
+                  placeholder="例：注文番号 #10245 の配送日時変更について"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputCustomer">
+                  顧客名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inputCustomer"
+                  required
+                  placeholder="例：株式会社〇〇 山田 太郎様"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputChannel">
+                  チャネル<span class="req">*</span>
+                </label>
+                <select id="inputChannel" required>
+                  <option value="メール">メール</option>
+                  <option value="LINE">LINE</option>
+                  <option value="ECモール">ECモール</option>
+                  <option value="電話">電話</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputLabel">ラベル</label>
+                <select id="inputLabel">
+                  <option value="">なし</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputAssignee">担当者</label>
+                <select id="inputAssignee">
+                  <option value="">未割り当て</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputStatus">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="inputStatus" required>
+                  <option value="未対応">未対応</option>
+                  <option value="対応中">対応中</option>
+                  <option value="承認待ち">承認待ち</option>
+                  <option value="完了">完了</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="insertTemplateSelect">
+                  返信テンプレートから挿入（任意）
+                </label>
+                <div class="inline-action-row">
+                  <select id="insertTemplateSelect">
+                    <option value="">テンプレートを選択...</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="insertTemplateBtn">
+                    本文へ挿入
+                  </button>
+                </div>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="inputBody">問い合わせ内容</label>
+                <textarea
+                  id="inputBody"
+                  rows="4"
+                  placeholder="お客様からの問い合わせ内容・受電メモなどを入力..."
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="inputReplyDraft">返信案・社内コメント</label>
+                <textarea
+                  id="inputReplyDraft"
+                  rows="4"
+                  placeholder="送信前の返信案や、承認者向けの申し送りコメントを入力..."
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-submit-row">
+              <button type="submit" class="btn btn-primary" id="saveInquiryBtn">
+                問い合わせを登録する
+              </button>
+              <button type="button" class="btn" id="resetInquiryFormBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <!-- Reply Templates Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">返信テンプレートマスタ</h2>
+                <p class="card-subtitle">
+                  よく使う定型文を管理し、1クリックコピーや返信案への挿入ができます
+                </p>
+              </div>
+            </div>
+
+            <div id="templateList" class="master-list"></div>
+
+            <div class="edit-banner hidden" id="templateEditBanner">
+              <span id="templateEditBannerText">テンプレートを編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelTemplateEditBtn">
+                編集をキャンセル
+              </button>
+            </div>
+
+            <form id="templateForm" class="master-form" novalidate>
+              <input type="hidden" id="templateId" />
+              <div class="field-group">
+                <label class="field-label" for="inputTemplateName">
+                  テンプレ名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inputTemplateName"
+                  required
+                  placeholder="例：初回受付・調査中のご案内"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputTemplateChannel">対象チャネル</label>
+                <select id="inputTemplateChannel">
+                  <option value="全チャネル">全チャネル</option>
+                  <option value="メール">メール</option>
+                  <option value="LINE">LINE</option>
+                  <option value="ECモール">ECモール</option>
+                  <option value="電話">電話</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputTemplateBody">
+                  本文<span class="req">*</span>
+                </label>
+                <textarea
+                  id="inputTemplateBody"
+                  rows="4"
+                  required
+                  placeholder="定型文の本文を入力..."
+                ></textarea>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="saveTemplateBtn">
+                  テンプレートを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Labels & Agents Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">ラベル・担当者マスタ</h2>
+                <p class="card-subtitle">
+                  問い合わせの分類ラベルと担当スタッフを登録・編集できます
+                </p>
+              </div>
+            </div>
+
+            <div id="masterItemList" class="master-list"></div>
+
+            <div class="edit-banner hidden" id="masterItemEditBanner">
+              <span id="masterItemEditBannerText">マスタ項目を編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelMasterItemEditBtn">
+                編集をキャンセル
+              </button>
+            </div>
+
+            <form id="masterItemForm" class="master-form" novalidate>
+              <input type="hidden" id="masterItemId" />
+              <div class="field-group">
+                <label class="field-label" for="inputMasterItemName">
+                  名称<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inputMasterItemName"
+                  required
+                  placeholder="例：クレーム・至急 / 佐藤 美咲"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputMasterItemType">
+                  種別<span class="req">*</span>
+                </label>
+                <select id="inputMasterItemType" required>
+                  <option value="ラベル">ラベル</option>
+                  <option value="担当者">担当者</option>
+                </select>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="saveMasterItemBtn">
+                  マスタを追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・バックアップ・初期化</h2>
+              <p class="card-subtitle">
+                ブラウザ内保存（localStorage）に加え、ローカルフォルダへの自動保存・CSV出力・JSONバックアップに対応しています
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>ローカルフォルダ自動保存（File System Access API）</h3>
+              <p id="folderSupportNote">
+                対応ブラウザ（Chrome / Edge 等）では、PC上の指定フォルダへ
+                <code>relation-daitai-data.json</code> を自動保存できます。非対応環境では自動的に
+                <code>localStorage</code> へ保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="connectFolderBtn">
+                  保存フォルダを選択
+                </button>
+                <button type="button" class="btn btn-warning btn-sm hidden" id="reconnectFolderBtn">
+                  前回のフォルダへ再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="disconnectFolderBtn">
+                  連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSVエクスポート（UTF-8 BOM付き）</h3>
+              <p>
+                現在の問い合わせ一覧を Excel で文字化けしない UTF-8（BOM付き）CSV
+                ファイルとしてダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ / 復元</h3>
+              <p>
+                問い合わせ・返信テンプレート・ラベル／担当者マスタの全データを JSON
+                形式で保存・復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportJsonBtn">
+                  JSONを書き出す
+                </button>
+                <label class="btn btn-sm file-input-label" for="importJsonInput">
+                  JSONから復元
+                </label>
+                <input
+                  type="file"
+                  id="importJsonInput"
+                  accept="application/json,.json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプル再投入・全データ初期化</h3>
+              <p>
+                動作確認用のサンプルデータ（問い合わせ6件・テンプレ3件・マスタ4件）を再投入、または全データを0件へ初期化します。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="resetAllDataBtn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/relation-ai-jisaku-daitai">Re:lation代替の解説記事へ戻る</a>
+          <a href="/app-kaihatsu">アプリ開発・自作事例一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <div class="footer-disclaimer">
+          本アプリはブラウザ内で完結する動作体験版です。入力データは端末内のみに保存され、外部サーバーへの送信は行われません。メール・LINE・ECモールの自動受信統合や実送信には別途API接続が必要です。本ツールの利用による損害等については自己責任とし、個別サポートは対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>問い合わせチケット＆SLA対応ボード｜Zendesk代替・動作体験版</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Zendesk代替・無料体験版</span>
+          <h1 class="brand-title">問い合わせチケット＆SLA対応ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="btn-header-new" class="btn btn-primary btn-sm">
+            ➕ 新規チケット登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前にご確認ください：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力した問い合わせ・顧客データが<strong>外部サーバーへ送信されることはありません</strong>。データはお使いのブラウザ内（localStorage）または選択したPCフォルダにのみ保存されるため、<strong>このURLを他メンバーへ送っても自動共有されません</strong>。チーム共有やバックアップには「⚙️
+        データ管理」のJSON出力／読込をご利用ください。無償体験版のため自己責任でのご利用となり、個別サポート対象外です。
+      </div>
+
+      <nav class="tab-nav" id="main-tabs" role="tablist" aria-label="メインメニュー">
+        <button
+          type="button"
+          class="tab-btn active"
+          data-tab="list"
+          role="tab"
+          aria-selected="true"
+        >
+          🎫 チケット一覧・SLA監視
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" role="tab" aria-selected="false">
+          ➕ チケット登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" role="tab" aria-selected="false">
+          📝 返信マクロ・担当者設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" role="tab" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <section id="panel-list" class="tab-panel" data-panel="list"></section>
+      <section id="panel-form" class="tab-panel hidden" data-panel="form"></section>
+      <section id="panel-master" class="tab-panel hidden" data-panel="master"></section>
+      <section id="panel-data" class="tab-panel hidden" data-panel="data"></section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/zendesk-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリは無料体験・社内検討用の参考アプリです。入力されたデータはご利用のブラウザ内、またはお客様が選択したパソコン内のフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。このURLを他メンバーへ送ってもデータは自動共有されません。ブラウザの履歴削除等によるデータ消失を防ぐため、PCフォルダ自動保存または定期的なJSONバックアップをご利用ください。本アプリの利用は自己責任とし、データ消失・対応漏れ・業務上の損害等について開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポート対象外です。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

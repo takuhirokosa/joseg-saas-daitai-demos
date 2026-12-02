@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>社内Wiki・業務手順書＆更新履歴管理ボード｜NotePM代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ブラウザだけで動く社内Wiki・業務手順書＆更新履歴管理ボード（NotePM代替・動作体験版）。全文検索・フォルダ整理・テンプレート・改訂履歴・CSV/JSON入出力に対応。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">NotePM代替・無料体験版</span>
+          <h1 class="brand-title">
+            社内Wiki・業務手順書＆更新履歴管理ボード｜NotePM代替・動作体験版
+          </h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewBtn">
+            ＋ 新規マニュアル作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存モード: ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="quickPickFolderBtn">
+            保存先フォルダを選ぶ
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="quickReconnectFolderBtn">
+            フォルダ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="quickDataTabBtn">データ管理へ</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（ブラウザ内完結・外部送信なし）：</strong>
+        この体験版はサーバー通信を行わず、入力データはすべてお使いのブラウザ（または選択したローカルフォルダ）内にのみ保存されます。
+        <strong>このURLを社内メンバーへ共有してもデータは自動同期されません。</strong>
+        複数人で共有する場合は「データ管理」タブのJSON書き出し／読み込み、またはクラウド同期フォルダへの保存をご利用ください。本ツールは動作体験版のため自己責任でご利用ください（個別サポート対象外）。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="画面切り替え">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+        >
+          マニュアル一覧・検索
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="form">
+          新規作成・編集
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="master">
+          フォルダ・テンプレート管理
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="data">
+          データ管理・保存先
+        </button>
+      </nav>
+
+      <!-- Tab 1: List -->
+      <section id="tab-list" class="tab-panel" role="tabpanel">
+        <div class="kpi-grid" aria-label="サマリー指標">
+          <div class="kpi-card">
+            <div class="kpi-label">総マニュアル数</div>
+            <div class="kpi-value" id="kpiTotal">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">公開中</div>
+            <div class="kpi-value is-primary" id="kpiPublished">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">要改訂</div>
+            <div class="kpi-value is-warning" id="kpiNeedsRevision">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">フォルダ数</div>
+            <div class="kpi-value" id="kpiFolders">0 件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">全文検索・絞り込み</h2>
+              <p class="card-subtitle">
+                タイトル・本文・タグ・更新者・更新メモを横断して検索できます
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="resetFilterBtn">絞り込みをリセット</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="searchInput">キーワード検索</label>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="例：経費精算、アカウント、チェックリスト、佐藤..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="folderFilter">フォルダ</label>
+              <select id="folderFilter">
+                <option value="">すべてのフォルダ</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="statusFilter">ステータス</label>
+              <select id="statusFilter">
+                <option value="">すべて</option>
+                <option value="公開中">公開中</option>
+                <option value="下書き">下書き</option>
+                <option value="要改訂">要改訂</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="tagFilter">タグ</label>
+              <select id="tagFilter">
+                <option value="">すべてのタグ</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="statusChips" aria-label="ステータスクイック絞り込み"></div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="listCountText">0 件表示中</span>
+        </div>
+
+        <div id="manualList" class="record-list" aria-live="polite"></div>
+      </section>
+
+      <!-- Tab 2: Create / Edit Form -->
+      <section id="tab-form" class="tab-panel hidden" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="formHeading">マニュアル新規作成</h2>
+              <p class="card-subtitle">
+                既存マニュアルを編集して保存すると、バージョン（改訂回数）が自動でカウントアップされ更新履歴に残ります
+              </p>
+            </div>
+          </div>
+
+          <div id="editBanner" class="edit-banner hidden">
+            <span id="editBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancelEditBtn">編集をキャンセル</button>
+          </div>
+
+          <div class="template-apply-box">
+            <div class="field-group template-select-wrap">
+              <label class="field-label" for="templateSelect"
+                >手順書テンプレートから作成（任意）</label
+              >
+              <select id="templateSelect">
+                <option value="">テンプレートを選択してください</option>
+              </select>
+            </div>
+            <button type="button" class="btn btn-secondary" id="applyTemplateBtn">
+              ひな形を反映
+            </button>
+          </div>
+
+          <form id="manualForm" novalidate>
+            <input type="hidden" id="manualIdInput" value="" />
+
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="titleInput">
+                  タイトル<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="titleInput"
+                  placeholder="例：新入社員のPCセットアップ＆アカウント発行手順"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="folderInput">
+                  フォルダ<span class="req">*</span>
+                </label>
+                <select id="folderInput" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="statusInput">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="statusInput" required>
+                  <option value="公開中">公開中</option>
+                  <option value="下書き">下書き</option>
+                  <option value="要改訂">要改訂</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="authorInput">
+                  作成・更新者<span class="req">*</span>
+                </label>
+                <input type="text" id="authorInput" placeholder="例：佐藤 健一" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="tagsInput">タグ（カンマ区切り）</label>
+                <input type="text" id="tagsInput" placeholder="例：情シス, 新入社員, アカウント" />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="revisionNoteInput">更新メモ（改訂理由）</label>
+                <input
+                  type="text"
+                  id="revisionNoteInput"
+                  placeholder="例：2026年度の申請フロー変更とチェックリストを追記"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="bodyInput"> 本文<span class="req">*</span> </label>
+                <textarea
+                  id="bodyInput"
+                  rows="11"
+                  placeholder="手順やルールを箇条書き・見出し形式で入力してください。"
+                  required
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="saveManualBtn">
+                マニュアルを保存する
+              </button>
+              <button type="button" class="btn" id="clearFormBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master Management -->
+      <section id="tab-master" class="tab-panel hidden" role="tabpanel">
+        <div class="master-grid">
+          <!-- Folder Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">フォルダマスタ</h2>
+                <p class="card-subtitle">部署・業務ごとの整理単位と閲覧範囲メモを管理します</p>
+              </div>
+            </div>
+
+            <div id="folderMasterList" class="master-list"></div>
+
+            <form id="folderForm" class="master-form" novalidate>
+              <input type="hidden" id="folderEditId" value="" />
+              <div class="master-form-heading" id="folderFormHeading">新しいフォルダを追加</div>
+
+              <div class="field-group">
+                <label class="field-label" for="folderNameInput">
+                  フォルダ名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="folderNameInput"
+                  placeholder="例：総務・経理・労務"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="folderDescInput">説明</label>
+                <input
+                  type="text"
+                  id="folderDescInput"
+                  placeholder="例：経費精算・勤怠申請・請求書処理ルール"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="folderScopeInput">閲覧範囲メモ</label>
+                <input
+                  type="text"
+                  id="folderScopeInput"
+                  placeholder="例：全社公開（承認手順は担当者のみ）"
+                />
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="saveFolderBtn">
+                  フォルダを追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="cancelFolderEditBtn">
+                  キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Template Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">手順書テンプレート</h2>
+                <p class="card-subtitle">
+                  新規マニュアル作成時に1クリックで呼び出せるひな形を管理します
+                </p>
+              </div>
+            </div>
+
+            <div id="templateMasterList" class="master-list"></div>
+
+            <form id="templateForm" class="master-form" novalidate>
+              <input type="hidden" id="templateEditId" value="" />
+              <div class="master-form-heading" id="templateFormHeading">
+                新しいテンプレートを追加
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="templateNameInput">
+                  テンプレ名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="templateNameInput"
+                  placeholder="例：標準業務手順書（SOP）"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="templateFolderInput">デフォルトフォルダ</label>
+                <select id="templateFolderInput">
+                  <option value="">指定なし</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="templateBodyInput">
+                  ひな形本文<span class="req">*</span>
+                </label>
+                <textarea
+                  id="templateBodyInput"
+                  rows="6"
+                  placeholder="■ 目的&#10;&#10;■ 手順&#10;1. &#10;2. "
+                  required
+                ></textarea>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="saveTemplateBtn">
+                  テンプレートを追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="cancelTemplateEditBtn">
+                  キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data Management -->
+      <section id="tab-data" class="tab-panel hidden" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・保存先設定</h2>
+              <p class="card-subtitle">
+                ブラウザ内保存（localStorage）に加え、ローカルフォルダ自動保存やCSV／JSON入出力が利用できます
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. フォルダ自動保存（File System Access API）</h3>
+              <p id="fsApiDescription">
+                Chrome / Edge 等の対応ブラウザでは、PC内のフォルダを選ぶだけで
+                <code>notepm-wiki-data.json</code> に自動保存できます。Dropbox / Google Drive
+                等の同期フォルダを選ぶとチーム共有にも活用できます。非対応ブラウザでは自動的にブラウザ内保存（localStorage）へフォールバックします。
+              </p>
+              <p class="data-status-line" id="dataFolderStatus">
+                現在の保存先：ブラウザ内保存（localStorage）
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="pickFolderBtn">
+                  保存先フォルダを選ぶ
+                </button>
+                <button type="button" class="btn btn-warning btn-sm hidden" id="reconnectFolderBtn">
+                  フォルダを再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="disconnectFolderBtn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. CSV書き出し（UTF-8 BOM付き）</h3>
+              <p>
+                登録されている全マニュアル（ID・タイトル・フォルダ・ステータス・版数・更新者・タグ・更新日・更新メモ・本文）をExcelで文字化けしにくいUTF-8
+                BOM付きCSVでダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSONバックアップ・復元</h3>
+              <p>
+                マニュアル・フォルダ・テンプレート・更新履歴をまるごとJSONファイルで保存・復元できます。別PCへの移行や定期バックアップにお使いください。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportJsonBtn">
+                  JSONバックアップ保存
+                </button>
+                <label class="btn btn-sm file-btn-label" for="importJsonInput">JSONから復元</label>
+                <input
+                  type="file"
+                  id="importJsonInput"
+                  accept="application/json,.json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>4. サンプル再投入・全データ初期化</h3>
+              <p>
+                初期サンプル（マニュアル6件・フォルダ4件・テンプレート3件）へ戻すか、すべてのデータを0件へ初期化します。実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="resetAllBtn">
+                  全データを初期化（0件）
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/notepm-ai-jisaku-daitai">解説記事（NotePM代替の作り方）へ戻る</a>
+          <a href="/app-kaihatsu">AI業務アプリ自作シリーズ一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズ研究所トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          本アプリはブラウザ内完結で動作し、入力データの外部送信は一切行いません。また、URLを他者へ共有してもデータは自動同期されません。動作体験・学習目的の無料デモとして提供しており、業務利用やデータ保全は自己責任でお願いいたします（個別サポート・保証の対象外です）。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

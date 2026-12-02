@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>チェックリスト付きカンバン進捗管理ボード｜Jooto代替・動作体験版</title>
+    <meta
+      name="description"
+      content="チェックリスト進捗率・部署別ボード・定型ひな形・フォルダ自動保存・CSV出力までブラウザ内完結で試せるJooto代替の無料体験版Webアプリ。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Jooto代替・無料体験版</span>
+          <h1 class="brand-title">
+            チェックリスト付きカンバン進捗管理ボード｜Jooto代替・動作体験版
+          </h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="header-new-task-btn" class="btn btn-primary btn-sm">
+            ＋ 新規タスク登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="storage-bar" class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span id="storage-status-text" class="storage-status-text">
+          保存先：ブラウザ内保存（localStorage）で自動保存中
+        </span>
+        <div class="storage-actions">
+          <button type="button" id="bar-connect-folder-btn" class="btn btn-sm btn-secondary">
+            保存フォルダ連携
+          </button>
+          <button type="button" id="bar-reconnect-folder-btn" class="btn btn-sm btn-warning hidden">
+            フォルダへ再接続
+          </button>
+          <button type="button" id="bar-disconnect-folder-btn" class="btn btn-sm hidden">
+            連携解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        この体験版は<strong>ブラウザ内完結</strong>で動作し、入力データの<strong>外部送信は一切ありません</strong>。URLをそのまま他の方へ共有してもデータは<strong>自動同期されません</strong>。チーム共有やバックアップには「データ管理」タブのフォルダ自動保存またはJSON書き出し／復元をご利用ください。本ツールのご利用は<strong>自己責任</strong>となり、<strong>個別サポート対象外</strong>です。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. タスクボード一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. タスク登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. ボード・ひな形マスタ
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ管理・CSV出力
+        </button>
+      </nav>
+
+      <!-- TAB 1: LIST -->
+      <section id="panel-list" class="tab-panel" data-panel="list">
+        <div class="kpi-grid" aria-label="進捗サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総タスク数</div>
+            <div id="kpi-total" class="kpi-value">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">進行中（作業中・確認待ち）</div>
+            <div id="kpi-in-progress" class="kpi-value is-primary">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">チェック項目達成率</div>
+            <div id="kpi-check-rate" class="kpi-value">0%</div>
+            <div id="kpi-check-detail" class="kpi-sub">0 / 0 項目完了</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">期限超過</div>
+            <div id="kpi-overdue" class="kpi-value">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-search">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-search"
+                placeholder="タスク名・担当者・チェック項目・メモで検索"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-board">ボード / 部署</label>
+              <select id="filter-board">
+                <option value="">すべてのボード</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="">すべて</option>
+                <option value="未着手">未着手</option>
+                <option value="作業中">作業中</option>
+                <option value="確認待ち">確認待ち</option>
+                <option value="完了">完了</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-sort">並び順</label>
+              <select id="filter-sort">
+                <option value="dueAsc">締切が近い順</option>
+                <option value="updatedDesc">更新が新しい順</option>
+                <option value="statusOrder">ステータス順</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <button type="button" id="filter-clear-btn" class="btn">絞り込み解除</button>
+            </div>
+          </div>
+
+          <div id="status-chips" class="status-chips" aria-label="ステータス絞り込み">
+            <button type="button" class="chip-btn active" data-status-chip="">
+              すべて (<span data-count-status="">0</span>)
+            </button>
+            <button type="button" class="chip-btn" data-status-chip="未着手">
+              <span class="chip-dot dot-todo"></span>未着手 (<span data-count-status="未着手"
+                >0</span
+              >)
+            </button>
+            <button type="button" class="chip-btn" data-status-chip="作業中">
+              <span class="chip-dot dot-doing"></span>作業中 (<span data-count-status="作業中"
+                >0</span
+              >)
+            </button>
+            <button type="button" class="chip-btn" data-status-chip="確認待ち">
+              <span class="chip-dot dot-review"></span>確認待ち (<span data-count-status="確認待ち"
+                >0</span
+              >)
+            </button>
+            <button type="button" class="chip-btn" data-status-chip="完了">
+              <span class="chip-dot dot-done"></span>完了 (<span data-count-status="完了">0</span>)
+            </button>
+          </div>
+        </div>
+
+        <div class="list-meta-bar">
+          <span id="list-result-count" class="list-result-count">表示中：0件</span>
+        </div>
+
+        <div id="task-list" class="record-list"></div>
+      </section>
+
+      <!-- TAB 2: FORM -->
+      <section id="panel-form" class="tab-panel hidden" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 id="form-heading" class="card-title">新規タスク登録</h2>
+              <p class="card-subtitle">
+                タスク情報とチェックリストを入力して保存します。定型ひな形からの一括挿入にも対応しています。
+              </p>
+            </div>
+          </div>
+
+          <div id="edit-banner" class="edit-banner hidden">
+            <span id="edit-banner-text">タスクを編集中です</span>
+            <button type="button" id="cancel-edit-btn" class="btn btn-sm">
+              編集をキャンセルして新規作成に戻る
+            </button>
+          </div>
+
+          <form id="task-form" novalidate>
+            <input type="hidden" id="task-id" />
+
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="task-title">
+                  タスク名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="task-title"
+                  required
+                  placeholder="例：秋の導入事例LPリニューアル公開"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-board">ボード / 部署</label>
+                <select id="task-board"></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-status">ステータス</label>
+                <select id="task-status">
+                  <option value="未着手">未着手</option>
+                  <option value="作業中">作業中</option>
+                  <option value="確認待ち">確認待ち</option>
+                  <option value="完了">完了</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-assignee">担当者</label>
+                <input type="text" id="task-assignee" placeholder="例：佐藤 美咲" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-start-date">開始日</label>
+                <input type="date" id="task-start-date" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-due-date">締切日</label>
+                <input type="date" id="task-due-date" />
+              </div>
+
+              <div class="field-group form-full">
+                <div class="checklist-label-row">
+                  <label class="field-label" for="task-checklist">
+                    進捗チェックリスト（1行につき1項目・改行区切り）
+                  </label>
+                  <div class="template-helper">
+                    <select id="task-template-select" aria-label="定型チェックリストひな形を選択">
+                      <option value="">ひな形から挿入...</option>
+                    </select>
+                    <button type="button" id="apply-template-btn" class="btn btn-sm btn-secondary">
+                      ひな形を追加
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  id="task-checklist"
+                  rows="5"
+                  placeholder="1行ごとにチェック項目を入力してください&#10;例：&#10;構成案の作成&#10;デザイン確認&#10;スマホ表示チェック"
+                ></textarea>
+                <span class="field-hint">
+                  ※既存タスク編集時、同じ文言の項目は完了チェック状態を保持します。
+                </span>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="task-memo">メモ・補足</label>
+                <textarea
+                  id="task-memo"
+                  rows="3"
+                  placeholder="申し送り事項、関連URL、確認ポイントなど"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" id="task-submit-btn" class="btn btn-primary">
+                タスクを登録する
+              </button>
+              <button type="button" id="task-reset-btn" class="btn">入力内容をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: MASTER -->
+      <section id="panel-master" class="tab-panel hidden" data-panel="master">
+        <div class="master-grid">
+          <!-- Boards Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">部署・ボードマスタ</h2>
+                <p class="card-subtitle">
+                  タスクを分類する部署・プロジェクトボードを追加・編集・削除できます。
+                </p>
+              </div>
+            </div>
+
+            <div id="board-master-list" class="master-list"></div>
+
+            <form id="board-form" class="master-form" novalidate>
+              <input type="hidden" id="board-edit-id" />
+              <div id="board-edit-banner" class="edit-banner hidden">
+                <span id="board-edit-banner-text">ボードを編集中</span>
+                <button type="button" id="board-cancel-edit-btn" class="btn btn-sm">
+                  キャンセル
+                </button>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="board-name">
+                  ボード名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="board-name"
+                  required
+                  placeholder="例：マーケティング・広報"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="board-desc">説明</label>
+                <input
+                  type="text"
+                  id="board-desc"
+                  placeholder="例：Web集客・LP制作・SNS運用の進行管理"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" id="board-submit-btn" class="btn btn-primary btn-sm">
+                  ボードを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Checklist Templates Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">定型チェックリストひな形</h2>
+                <p class="card-subtitle">
+                  繰り返し使う確認項目を登録しておくと、タスク作成時にワンクリックで挿入できます。
+                </p>
+              </div>
+            </div>
+
+            <div id="template-master-list" class="master-list"></div>
+
+            <form id="template-form" class="master-form" novalidate>
+              <input type="hidden" id="template-edit-id" />
+              <div id="template-edit-banner" class="edit-banner hidden">
+                <span id="template-edit-banner-text">ひな形を編集中</span>
+                <button type="button" id="template-cancel-edit-btn" class="btn btn-sm">
+                  キャンセル
+                </button>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="template-name">
+                  テンプレ名<span class="req">*</span>
+                </label>
+                <input type="text" id="template-name" required placeholder="例：LP公開前チェック" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="template-items">
+                  チェック項目一覧（改行区切り）<span class="req">*</span>
+                </label>
+                <textarea
+                  id="template-items"
+                  rows="4"
+                  required
+                  placeholder="1行につき1項目を入力&#10;例：&#10;スマホ表示確認&#10;フォーム送信テスト"
+                ></textarea>
+              </div>
+              <div class="btn-row">
+                <button type="submit" id="template-submit-btn" class="btn btn-primary btn-sm">
+                  ひな形を追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DATA -->
+      <section id="panel-data" class="tab-panel hidden" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・保存・エクスポート</h2>
+              <p class="card-subtitle">
+                データはすべてお使いのブラウザ内（localStorage）または選択したローカルフォルダに保存されます。外部サーバーへの送信は行いません。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. ローカルフォルダ自動保存（File System Access API）</h3>
+              <p id="fs-support-note">
+                PCのフォルダを選択すると、更新のたびに <code>jooto-daitai-data.json</code>
+                を自動保存します（Googleドライブ・OneDrive・Dropbox同期フォルダ指定にも対応）。
+              </p>
+              <p id="fs-status-detail" class="fs-detail-text">
+                現在の状態：未連携（localStorageのみ）
+              </p>
+              <div class="btn-row">
+                <button type="button" id="data-connect-folder-btn" class="btn btn-primary btn-sm">
+                  保存フォルダを選択
+                </button>
+                <button
+                  type="button"
+                  id="data-reconnect-folder-btn"
+                  class="btn btn-warning btn-sm hidden"
+                >
+                  前回フォルダへ再接続
+                </button>
+                <button
+                  type="button"
+                  id="data-load-folder-btn"
+                  class="btn btn-secondary btn-sm hidden"
+                >
+                  フォルダから読み込み
+                </button>
+                <button type="button" id="data-disconnect-folder-btn" class="btn btn-sm hidden">
+                  連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. CSVエクスポート（Excel対応・UTF-8 BOM付き）</h3>
+              <p>
+                現在の全タスク（ボード・ステータス・担当者・締切・チェック達成率・メモ）をExcelで文字化けしにくいUTF-8
+                BOM付きCSVでダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSONバックアップ / 復元</h3>
+              <p>
+                タスク・部署ボード・定型チェックリストひな形をまとめてJSONファイルに保存し、別ブラウザや別PCへ復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="export-json-btn" class="btn btn-secondary btn-sm">
+                  JSONバックアップ保存
+                </button>
+                <label class="btn btn-sm file-input-label">
+                  JSONから復元
+                  <input
+                    type="file"
+                    id="import-json-input"
+                    accept="application/json,.json"
+                    hidden
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>4. サンプル再投入・全データ初期化</h3>
+              <p>
+                操作確認用のサンプルデータ（6タスク・3ボード・3ひな形）へ戻すか、すべてのデータを0件に初期化します。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="reseed-sample-btn" class="btn btn-warning btn-sm">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" id="reset-all-btn" class="btn btn-danger btn-sm">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/jooto-ai-jisaku-daitai">Jooto代替の解説記事を読む</a>
+          <a href="/app-kaihatsu">AI自作アプリ・業務ツール一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズ研究所トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          本アプリはブラウザ内完結で動作する動作体験版です。入力データの外部送信・サーバー保存は行いません。URLを共有しても他者の画面へ自動同期されることはありません。データのバックアップや実務でのご利用は利用者ご自身の自己責任にてお願いいたします。また、本体験版に関する個別サポート・カスタマイズ対応は対象外です。※「Jooto」は株式会社PR
+          TIMESの登録商標であり、本アプリは非公式の独立した代替体験デモです。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

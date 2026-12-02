@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>1問1答アンケート作成＆回答集計ボード｜Typeform代替・動作体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Typeform代替・無料体験版</span>
+          <h1 class="brand-title">1問1答アンケート作成＆回答集計ボード</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btnQuickNewForm">
+            ＋ 新規フォーム作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="btnBarConnectFolder">
+            フォルダ自動保存を接続
+          </button>
+          <button type="button" class="btn btn-warning btn-sm hidden" id="btnBarReconnectFolder">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="btnBarDisconnectFolder">
+            接続解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（動作体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力内容や回答データの<strong>外部送信は一切ありません</strong>（ブラウザのlocalStorage、または選択したローカルフォルダにのみ保存されます）。
+        このデモURLをお客様へそのまま送っても社外からの回答は回収できません。社外からの回答収集を行う場合は、<strong
+          >Cloudflare Workers等の受信エンドポイント接続</strong
+        >が必要です。本デモは自己責任でのご利用となり、個別サポート対象外です。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="メインメニュー">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+        >
+          1. フォーム一覧・回答体験
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="form">
+          2. フォーム作成・編集
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="master">
+          3. 質問テンプレ＆回答ログ
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="data">
+          4. データ管理・出力
+        </button>
+      </nav>
+
+      <!-- Tab 1: フォーム一覧・回答体験 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="集計サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">管理フォーム数</div>
+            <div class="kpi-value" id="kpiTotalForms">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">総回答数</div>
+            <div class="kpi-value is-primary" id="kpiTotalResponses">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">公開中</div>
+            <div class="kpi-value" id="kpiPublishedForms">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">平均完了率</div>
+            <div class="kpi-value is-warning" id="kpiAvgCompletion">0%</div>
+          </div>
+        </div>
+
+        <!-- 1問1答インタラクティブ体験ランナー -->
+        <div class="card runner-card hidden" id="previewRunnerCard" aria-live="polite">
+          <div class="card-header runner-header">
+            <div>
+              <span class="runner-tag">1問1答プレビュー体験中</span>
+              <h2 class="card-title" id="runnerFormTitle">フォーム名</h2>
+            </div>
+            <button type="button" class="btn btn-sm" id="btnCloseRunner">閉じる</button>
+          </div>
+          <div class="runner-progress-wrap" id="runnerProgressWrap">
+            <div class="runner-progress-meta">
+              <span id="runnerStepLabel">開始前</span>
+              <span id="runnerPercentLabel">0%</span>
+            </div>
+            <div class="runner-progress-track">
+              <div class="runner-progress-fill" id="runnerProgressFill" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="runner-stage" id="runnerStage"></div>
+        </div>
+
+        <!-- 検索・絞り込み -->
+        <div class="card">
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="searchKeyword">キーワード検索</label>
+              <input
+                type="text"
+                id="searchKeyword"
+                placeholder="フォーム名・見出し・質問文で検索..."
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterCategory">カテゴリ</label>
+              <select id="filterCategory">
+                <option value="">すべて</option>
+                <option value="診断">診断</option>
+                <option value="アンケート">アンケート</option>
+                <option value="リード獲得">リード獲得</option>
+                <option value="申込">申込</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">ステータス</label>
+              <select id="filterStatus">
+                <option value="">すべて</option>
+                <option value="公開中">公開中</option>
+                <option value="下書き">下書き</option>
+                <option value="終了">終了</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <button type="button" class="btn" id="btnClearFilters">絞り込みをクリア</button>
+            </div>
+          </div>
+          <div class="status-chips" id="statusChips" aria-label="ステータス絞り込み">
+            <button type="button" class="chip-btn active" data-status-chip="">すべて</button>
+            <button type="button" class="chip-btn" data-status-chip="公開中">
+              <span class="chip-dot" style="background: #15803d"></span>公開中
+            </button>
+            <button type="button" class="chip-btn" data-status-chip="下書き">
+              <span class="chip-dot" style="background: #b45309"></span>下書き
+            </button>
+            <button type="button" class="chip-btn" data-status-chip="終了">
+              <span class="chip-dot" style="background: #64748b"></span>終了
+            </button>
+          </div>
+        </div>
+
+        <div class="record-list" id="formListContainer"></div>
+      </section>
+
+      <!-- Tab 2: フォーム作成・編集 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="formEditorHeading">新規フォーム作成</h2>
+              <p class="card-subtitle">
+                質問は1行1問で入力するだけで、1問1答形式の対話型フォームを即座に作成できます。
+              </p>
+            </div>
+            <div class="template-apply-row">
+              <select id="selectTemplateApply" aria-label="質問テンプレートを選択">
+                <option value="">質問テンプレから読み込み...</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnApplyTemplate">
+                反映
+              </button>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="formEditBanner">
+            <span id="formEditBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="btnCancelFormEdit">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="surveyForm">
+            <input type="hidden" id="editingFormId" value="" />
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="inputFormName">
+                  フォーム名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inputFormName"
+                  required
+                  placeholder="例：DX・業務自動化レベル診断（1分チェック）"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputFormCategory">
+                  カテゴリ<span class="req">*</span>
+                </label>
+                <select id="inputFormCategory" required>
+                  <option value="診断">診断</option>
+                  <option value="アンケート">アンケート</option>
+                  <option value="リード獲得">リード獲得</option>
+                  <option value="申込">申込</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputFormStatus">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="inputFormStatus" required>
+                  <option value="公開中">公開中</option>
+                  <option value="下書き">下書き</option>
+                  <option value="終了">終了</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="inputWelcomeHeading">
+                  ウェルカム見出し<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inputWelcomeHeading"
+                  required
+                  placeholder="例：4つの質問に答えるだけで、自動化すべき優先業務がわかります"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="inputQuestions">
+                  質問リスト（1行1問：質問文|選択肢カンマ区切り）<span class="req">*</span>
+                </label>
+                <textarea
+                  id="inputQuestions"
+                  rows="6"
+                  required
+                  placeholder="例：&#10;現在もっとも負担が大きい業務は？|顧客対応,請求・経理,集計レポート,SNS発信&#10;ご要望や自由記述があればご記入ください|"
+                ></textarea>
+                <div class="field-hint" id="questionCountHint">
+                  「|」の後ろに選択肢をカンマ区切りで記入します。選択肢を省略すると自由記述欄になります（現在
+                  0 問）。
+                </div>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="inputCompletionMessage">
+                  完了メッセージ<span class="req">*</span>
+                </label>
+                <textarea
+                  id="inputCompletionMessage"
+                  rows="3"
+                  required
+                  placeholder="例：ご回答ありがとうございました！診断結果と改善チェックリストをお送りします。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-submit-row">
+              <button type="submit" class="btn btn-primary" id="btnSaveForm">
+                フォームを保存する
+              </button>
+              <button type="button" class="btn" id="btnResetFormInputs">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: 質問テンプレート集 & 回答ログ一覧 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <!-- 質問テンプレート集 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">質問テンプレート集</h2>
+                <p class="card-subtitle">
+                  よく使う質問セットを登録しておくと、フォーム作成時に1クリックで呼び出せます。
+                </p>
+              </div>
+              <span class="badge badge-neutral" id="templateCountBadge">0件</span>
+            </div>
+
+            <div class="master-list" id="templateListContainer"></div>
+
+            <form class="master-form" id="templateForm">
+              <input type="hidden" id="editingTemplateId" value="" />
+              <div class="edit-banner hidden" id="templateEditBanner">
+                <span id="templateEditBannerText">テンプレートを編集中</span>
+                <button type="button" class="btn btn-sm" id="btnCancelTemplateEdit">
+                  キャンセル
+                </button>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="inputTemplateName">
+                  テンプレ名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inputTemplateName"
+                  required
+                  placeholder="例：BtoBリード獲得・課題ヒアリング基本セット"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="inputTemplateUseCase">
+                  用途<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inputTemplateUseCase"
+                  required
+                  placeholder="例：リード獲得・初回ヒアリング"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="inputTemplateQuestions">
+                  質問リスト（1行1問：質問文|選択肢カンマ区切り）<span class="req">*</span>
+                </label>
+                <textarea
+                  id="inputTemplateQuestions"
+                  rows="4"
+                  required
+                  placeholder="例：現在の導入検討時期は？|すぐ検討したい,3ヶ月以内,情報収集中"
+                ></textarea>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btnSaveTemplate">
+                  テンプレートを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 回答ログ一覧 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">回答ログ一覧</h2>
+                <p class="card-subtitle">
+                  プレビュー体験で送信された回答やサンプル回答を閲覧・編集・削除できます。
+                </p>
+              </div>
+              <span class="badge badge-neutral" id="responseCountBadge">0件</span>
+            </div>
+
+            <div class="response-filter-row">
+              <select id="filterResponseForm" aria-label="フォームで回答ログを絞り込み">
+                <option value="">すべてのフォームの回答</option>
+              </select>
+            </div>
+
+            <div class="master-list" id="responseListContainer"></div>
+
+            <form class="master-form hidden" id="responseEditForm">
+              <input type="hidden" id="editingResponseId" value="" />
+              <div class="edit-banner">
+                <span id="responseEditBannerText">回答ログを編集中</span>
+                <button type="button" class="btn btn-sm" id="btnCancelResponseEdit">
+                  キャンセル
+                </button>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="inputResponseDate">
+                  回答日時<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inputResponseDate"
+                  required
+                  placeholder="例：2026-04-15 10:24"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="inputResponseFormName">
+                  フォーム名<span class="req">*</span>
+                </label>
+                <input type="text" id="inputResponseFormName" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="inputResponseSummary">
+                  回答内容（1行1項目）<span class="req">*</span>
+                </label>
+                <textarea id="inputResponseSummary" rows="4" required></textarea>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm">回答ログを更新</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理・出力 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>ローカルフォルダ自動保存（File System Access API）</h3>
+            <p id="dataFolderDescription">
+              対応ブラウザ（Chrome /
+              Edge等）では、PC上のフォルダを選択してJSONファイルへ自動保存できます。非対応ブラウザでは自動的にブラウザ内（localStorage）へ保存されます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btnConnectFolder">
+                保存先フォルダを選択
+              </button>
+              <button type="button" class="btn btn-warning btn-sm hidden" id="btnReconnectFolder">
+                保存先フォルダへ再接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btnDisconnectFolder">
+                フォルダ接続を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>CSVエクスポート（UTF-8 BOM付き）</h3>
+            <p>
+              Excelで文字化けせずに開けるUTF-8
+              BOM付きCSV形式で、フォーム一覧および回答ログを書き出します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnExportFormsCsv">
+                フォーム一覧CSVを出力
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnExportResponsesCsv">
+                回答ログCSVを出力
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>JSONバックアップ・復元</h3>
+            <p>
+              すべてのフォーム・質問テンプレート・回答ログを1つのJSONファイルで保存・復元できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="btnExportJson">
+                JSONバックアップを保存
+              </button>
+              <label class="btn btn-sm file-btn-label" for="inputImportJson">
+                JSONから復元
+                <input type="file" id="inputImportJson" accept=".json,application/json" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>サンプル再投入・全データ初期化</h3>
+            <p>
+              体験用のサンプルデータ（フォーム4件・テンプレ3件・回答5件）へ戻すか、すべてのデータを0件にリセットできます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="btnReseedSample">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btnResetAllData">
+                全データを初期化（0件）
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/typeform-ai-jisaku-daitai">Typeform代替の自作ガイド記事を見る</a>
+          <a href="/app-kaihatsu">自作アプリ・デモ一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作する無料体験版です。入力・回答データの外部送信は行いません。社外からの回答収集を行うには、Cloudflare
+          Workers等の受信エンドポイント接続が必要です。ご利用は自己責任とし、個別サポート対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

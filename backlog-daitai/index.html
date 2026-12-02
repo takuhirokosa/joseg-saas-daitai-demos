@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>制作・開発案件の課題チケット＆進捗管理ボード｜Backlog代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ブラウザ内完結・登録不要で試せるBacklog代替の課題チケット＆進捗管理ボード。課題CRUD、プロジェクト・担当者マスタ管理、CSV出力、JSONバックアップ、ローカルフォルダ自動保存に対応。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Backlog代替・無料体験版</span>
+          <h1 class="brand-title">
+            制作・開発案件の課題チケット＆進捗管理ボード｜Backlog代替・動作体験版
+          </h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btnHeaderNewIssue">
+            ＋ 新規課題を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存先：ブラウザ内保存（localStorage）｜外部サーバーへの送信はありません
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm btn-warning hidden" id="btnBarReconnect">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="btnBarConnectFolder">
+            保存先フォルダを選択
+          </button>
+          <button type="button" class="btn btn-sm" id="btnBarOpenData">データ管理</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前のご注意：</strong>
+        この体験版は<strong>ブラウザ内完結</strong>で動作し、入力データが外部サーバーへ送信されることはありません。
+        また、<strong>このURLを他の方へ共有してもデータは自動同期されません</strong>。チームでのデータ受け渡しやバックアップには「データ管理」タブのJSON出力・ローカルフォルダ保存をご利用ください。業務利用は自己責任・個別サポート対象外となります。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="画面切り替え">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+        >
+          1. 課題一覧・進捗ボード
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="form">
+          2. 課題の登録・編集
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="master">
+          3. マスタ管理（案件・担当者）
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="data">
+          4. データ管理・バックアップ
+        </button>
+      </nav>
+
+      <!-- Tab 1: 課題一覧 -->
+      <section class="tab-panel" id="panel-list" data-panel="list" role="tabpanel">
+        <div class="kpi-grid" id="kpiGrid">
+          <div class="kpi-card">
+            <div class="kpi-label">総課題数</div>
+            <div class="kpi-value" id="kpiTotal">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未対応</div>
+            <div class="kpi-value is-warning" id="kpiOpen">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">処理中・処理済</div>
+            <div class="kpi-value is-primary" id="kpiInProgress">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">期限超過</div>
+            <div class="kpi-value" id="kpiOverdue">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">課題を絞り込む</h2>
+              <p class="card-subtitle">
+                キーワード・プロジェクト・種別・ステータスで一覧を即時フィルタできます。
+              </p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="btnResetFilters">
+                絞り込みをリセット
+              </button>
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filterSearch">キーワード検索</label>
+              <input
+                type="text"
+                id="filterSearch"
+                placeholder="課題キー・件名・詳細・担当者で検索..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterProject">プロジェクト</label>
+              <select id="filterProject">
+                <option value="">すべてのプロジェクト</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterType">種別</label>
+              <select id="filterType">
+                <option value="">すべての種別</option>
+                <option value="タスク">タスク</option>
+                <option value="バグ">バグ</option>
+                <option value="要望">要望</option>
+                <option value="その他">その他</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">ステータス</label>
+              <select id="filterStatus">
+                <option value="">すべてのステータス</option>
+                <option value="未対応">未対応</option>
+                <option value="処理中">処理中</option>
+                <option value="処理済">処理済</option>
+                <option value="完了">完了</option>
+              </select>
+            </div>
+          </div>
+
+          <div
+            class="status-chips"
+            id="statusChips"
+            aria-label="ステータス別クイック絞り込み"
+          ></div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span class="list-count-text" id="listCountText">表示中：0件</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btnListAddIssue">
+            ＋ 新規課題を追加
+          </button>
+        </div>
+
+        <div class="record-list" id="issueList"></div>
+      </section>
+
+      <!-- Tab 2: 課題登録・編集 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="issueFormHeading">新規課題の登録</h2>
+              <p class="card-subtitle">
+                課題キーは選択したプロジェクトに応じて自動採番されます。全項目を後から編集できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="issueEditBanner">
+            <span id="issueEditBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="btnCancelIssueEdit">新規登録に戻る</button>
+          </div>
+
+          <div class="empty-inline-notice hidden" id="noProjectNotice">
+            プロジェクトマスタが0件です。先に「3.
+            マスタ管理」タブからプロジェクトを1件以上登録してください。
+            <button type="button" class="btn btn-sm btn-secondary" id="btnJumpToMaster">
+              マスタ管理へ移動
+            </button>
+          </div>
+
+          <form id="issueForm" novalidate>
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="issueKey">課題キー（自動採番）</label>
+                <input type="text" id="issueKey" readonly />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="issueProject">
+                  プロジェクト<span class="req">*</span>
+                </label>
+                <select id="issueProject" required></select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="issueTitle"> 件名<span class="req">*</span> </label>
+                <input
+                  type="text"
+                  id="issueTitle"
+                  required
+                  maxlength="120"
+                  placeholder="例：スマホ幅（375px）で料金比較表が横にはみ出す不具合修正"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="issueType"> 種別<span class="req">*</span> </label>
+                <select id="issueType" required>
+                  <option value="タスク">タスク</option>
+                  <option value="バグ">バグ</option>
+                  <option value="要望">要望</option>
+                  <option value="その他">その他</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="issueStatus">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="issueStatus" required>
+                  <option value="未対応">未対応</option>
+                  <option value="処理中">処理中</option>
+                  <option value="処理済">処理済</option>
+                  <option value="完了">完了</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="issuePriority">
+                  優先度<span class="req">*</span>
+                </label>
+                <select id="issuePriority" required>
+                  <option value="高">高</option>
+                  <option value="中" selected>中</option>
+                  <option value="低">低</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="issueAssignee">担当者</label>
+                <select id="issueAssignee">
+                  <option value="">未設定</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="issueDueDate">期限日</label>
+                <input type="date" id="issueDueDate" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="issueEstimateHours">予定工数（h）</label>
+                <input
+                  type="number"
+                  id="issueEstimateHours"
+                  min="0"
+                  max="999"
+                  step="0.5"
+                  placeholder="例：3.5"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="issueDescription">詳細・コメントメモ</label>
+                <textarea
+                  id="issueDescription"
+                  rows="5"
+                  placeholder="再現手順、仕様メモ、確認依頼事項、完了条件などを記録します。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="btnSubmitIssue">
+                課題を登録する
+              </button>
+              <button type="button" class="btn" id="btnResetIssueForm">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: マスタ管理 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master" role="tabpanel">
+        <div class="master-grid">
+          <!-- プロジェクトマスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">プロジェクトマスタ</h2>
+                <p class="card-subtitle">課題キーの接頭辞（例：WEB / APP）と案件名を管理します。</p>
+              </div>
+            </div>
+
+            <div class="master-list" id="projectMasterList"></div>
+
+            <form class="master-form" id="projectForm" novalidate>
+              <div class="edit-banner hidden" id="projectEditBanner">
+                <span id="projectEditBannerText">プロジェクト編集中</span>
+                <button type="button" class="btn btn-sm" id="btnCancelProjectEdit">
+                  新規追加に戻る
+                </button>
+              </div>
+
+              <div class="master-form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="projectKeyInput">
+                    プロジェクトキー<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="projectKeyInput"
+                    required
+                    maxlength="12"
+                    placeholder="例：WEB"
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="projectNameInput">
+                    プロジェクト名<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="projectNameInput"
+                    required
+                    maxlength="60"
+                    placeholder="例：コーポレートサイト刷新"
+                    autocomplete="off"
+                  />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="projectDescInput">説明</label>
+                <input
+                  type="text"
+                  id="projectDescInput"
+                  maxlength="120"
+                  placeholder="例：BtoBサイトリニューアル・LP制作案件"
+                  autocomplete="off"
+                />
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitProject">
+                  プロジェクトを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 担当者マスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">担当者マスタ</h2>
+                <p class="card-subtitle">課題のアサイン先となるメンバーと担当種別を管理します。</p>
+              </div>
+            </div>
+
+            <div class="master-list" id="memberMasterList"></div>
+
+            <form class="master-form" id="memberForm" novalidate>
+              <div class="edit-banner hidden" id="memberEditBanner">
+                <span id="memberEditBannerText">担当者編集中</span>
+                <button type="button" class="btn btn-sm" id="btnCancelMemberEdit">
+                  新規追加に戻る
+                </button>
+              </div>
+
+              <div class="master-form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="memberNameInput">
+                    氏名<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="memberNameInput"
+                    required
+                    maxlength="40"
+                    placeholder="例：田中 陽子"
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="memberRoleInput">
+                    担当種別<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="memberRoleInput"
+                    list="memberRoleOptions"
+                    required
+                    maxlength="30"
+                    placeholder="例：エンジニア"
+                    autocomplete="off"
+                  />
+                  <datalist id="memberRoleOptions">
+                    <option value="ディレクター"></option>
+                    <option value="エンジニア"></option>
+                    <option value="デザイナー"></option>
+                    <option value="QA・検証"></option>
+                    <option value="運用・CS"></option>
+                  </datalist>
+                </div>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitMember">
+                  担当者を追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・バックアップ</h2>
+              <p class="card-subtitle">
+                データはブラウザ内（localStorage）に自動保存されます。Chrome /
+                EdgeではPCの任意フォルダへの自動保存も可能です。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>ローカルフォルダ自動保存（File System Access API）</h3>
+              <p id="folderSupportNote">
+                任意のフォルダを指定すると、変更のたびに
+                <code>backlog-daitai-data.json</code> を自動保存します（localStorageにも同時保存）。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="btnConnectFolder">
+                  保存先フォルダを選択
+                </button>
+                <button type="button" class="btn btn-warning btn-sm hidden" id="btnReconnectFolder">
+                  保存先フォルダへ再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btnDisconnectFolder">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSVエクスポート（UTF-8 BOM付）</h3>
+              <p>
+                全課題データをExcelで文字化けしないUTF-8（BOM付き）CSVファイルとして書き出します。週次報告やスプレッドシート集計に利用できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnExportCsv">
+                  全課題をCSV出力
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ / 復元</h3>
+              <p>
+                プロジェクト・担当者・課題の全データを1つのJSONファイルに書き出し、別ブラウザや別PCへそのまま復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="btnExportJson">
+                  JSONバックアップを保存
+                </button>
+                <button type="button" class="btn btn-sm" id="btnImportJsonTrigger">
+                  JSONから復元
+                </button>
+                <input
+                  type="file"
+                  id="jsonFileInput"
+                  accept=".json,application/json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプル再投入 / 全データ初期化</h3>
+              <p>
+                動作確認用に初期サンプル（3案件・3担当者・6課題）へ戻すか、すべてのデータを0件にリセットできます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="btnReseedSample">
+                  サンプルを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="btnResetAll">
+                  全データを初期化（0件）
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/backlog-ai-jisaku-daitai">Backlog代替・自作解説記事へ戻る</a>
+          <a href="/app-kaihatsu">自社向けアプリ開発のご相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズ研究室</a>
+        </div>
+        <p class="footer-disclaimer">
+          本ツールはブラウザ内完結の無料体験版です。入力データはご利用端末のブラウザ（またはご自身で選択したローカルフォルダ）のみに保存され、外部サーバーへの送信は一切行われません。URLを共有しても他人の環境とは自動同期されないため、共有時はJSONバックアップ機能をご利用ください。本ツールの利用により生じた損害等について制作者は一切の責任を負いません（自己責任・個別サポート対象外）。
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

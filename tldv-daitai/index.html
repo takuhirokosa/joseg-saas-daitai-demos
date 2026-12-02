@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>商談録画タイムスタンプ＆要点クリップ・フォロー管理ボード｜tl;dv代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ZoomやGoogle Meetの録画URLとタイムスタンプ要点・課題タグ・フォローメール定型文をブラウザ内完結で管理できる、tl;dv代替の無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">tl;dv代替・無料体験版</span>
+          <h1 class="brand-title">商談録画タイムスタンプ＆要点クリップ・フォロー管理ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewBtn">
+            ＋ 新規商談を記録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm hidden" id="barReconnectBtn">
+            フォルダを再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="barChooseFolderBtn">
+            保存先フォルダを連携
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        本ツールは<strong>ブラウザ内完結・外部送信なし</strong>で動作する体験版です。入力した商談メモ・録画URLはサーバーへ送信されず、お使いのブラウザ（または連携したローカルフォルダ）のみに保存されます。なお、<strong
+          >Zoom / Google Meet への自動録画Bot参加・自動文字起こし機能は含まない</strong
+        >手動タイムスタンプ＆フォロー管理の体験版です。ご利用は<strong>自己責任</strong>とし、<strong>個別サポート対象外</strong>となります。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="list">📋 商談クリップ一覧</button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ 商談記録の登録・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">🏷️ タグ・定型文マスタ</button>
+        <button type="button" class="tab-btn" data-tab="data">💾 データ保存・出力</button>
+      </nav>
+
+      <!-- TAB 1: LIST -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" id="kpiGrid">
+          <div class="kpi-card">
+            <div class="kpi-label">総商談記録数</div>
+            <div class="kpi-value" id="kpiTotalCalls">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">要点クリップ総数</div>
+            <div class="kpi-value" id="kpiTotalClips">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">フォロー待ち</div>
+            <div class="kpi-value is-warning" id="kpiWaiting">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">成約/前進件数</div>
+            <div class="kpi-value is-primary" id="kpiAdvanced">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">商談記録の検索・絞り込み</h2>
+              <p class="card-subtitle">
+                タイムスタンプ要点・相手会社・タグ・ステータスから対象商談を素早く抽出できます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="resetFilterBtn">絞り込みを解除</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="searchInput">キーワード検索</label>
+              <input
+                type="search"
+                id="searchInput"
+                placeholder="会社名・タイトル・タイムスタンプ要点・次回フォロー..."
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="statusFilter">ステータス</label>
+              <select id="statusFilter">
+                <option value="">すべて</option>
+                <option value="フォロー待ち">フォロー待ち</option>
+                <option value="提案準備">提案準備</option>
+                <option value="前進">前進</option>
+                <option value="保留">保留</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="tagFilter">課題・懸念タグ</label>
+              <select id="tagFilter">
+                <option value="">すべてのタグ</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="ownerFilter">営業担当</label>
+              <select id="ownerFilter">
+                <option value="">すべての担当</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="sortSelect">並び替え</label>
+              <select id="sortSelect">
+                <option value="date_desc">実施日が新しい順</option>
+                <option value="date_asc">実施日が古い順</option>
+                <option value="updated_desc">更新が新しい順</option>
+                <option value="clips_desc">クリップ数が多い順</option>
+              </select>
+            </div>
+          </div>
+
+          <div
+            class="status-chips"
+            id="statusChips"
+            aria-label="ステータス別クイック絞り込み"
+          ></div>
+        </div>
+
+        <div class="list-summary-row">
+          <span class="list-count-text" id="listCountText">0件表示中</span>
+        </div>
+
+        <div class="record-list" id="recordList"></div>
+      </section>
+
+      <!-- TAB 2: FORM -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="formHeading">新規商談記録の登録</h2>
+              <p class="card-subtitle">
+                録画URLとタイムスタンプ要点（例：04:15
+                予算感）を残しておくと、後日の振り返りとフォローメール作成が一瞬で終わります。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="editBanner">
+            <span id="editBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancelEditBtn">
+              編集をキャンセルして新規作成に戻る
+            </button>
+          </div>
+
+          <form id="callForm">
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="callTitle">
+                  商談タイトル<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="callTitle"
+                  required
+                  placeholder="例：営業部20名向け商談録画・要点共有ツール導入相談"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="callCompany">
+                  相手会社・担当者<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="callCompany"
+                  required
+                  placeholder="例：株式会社青葉ロジスティクス / 佐藤 健一様"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="callDate"> 実施日<span class="req">*</span> </label>
+                <input type="date" id="callDate" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="callOwner">
+                  営業担当<span class="req">*</span>
+                </label>
+                <input type="text" id="callOwner" required placeholder="例：高橋 誠" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="callStatus">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="callStatus" required>
+                  <option value="フォロー待ち">フォロー待ち</option>
+                  <option value="提案準備">提案準備</option>
+                  <option value="前進">前進</option>
+                  <option value="保留">保留</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="callRecordingUrl">
+                  録画URL（Google Drive / Zoom共有URL 等）
+                </label>
+                <input
+                  type="url"
+                  id="callRecordingUrl"
+                  placeholder="https://drive.google.com/file/d/... または https://us02web.zoom.us/rec/share/..."
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <div class="label-action-row">
+                  <label class="field-label" for="callTimestamps">
+                    タイムスタンプ要点（1行につき1クリップ）
+                  </label>
+                  <button type="button" class="btn btn-sm" id="insertTimestampBtn">
+                    ＋ 行テンプレートを挿入
+                  </button>
+                </div>
+                <textarea
+                  id="callTimestamps"
+                  rows="5"
+                  placeholder="04:15 予算感：月額5万円以内なら部門決裁で導入可能&#10;12:30 決裁フロー：営業部長の最終確認が来週火曜に予定&#10;21:05 課題：録画を見返す時間がなく引き継ぎが属人化している"
+                ></textarea>
+                <span class="field-hint">
+                  先頭に「04:15」「1:02:30」のように時刻を入れると、一覧画面でタイムスタンプバッジ付きクリップとして見やすく表示されます。
+                </span>
+              </div>
+
+              <div class="field-group form-full">
+                <span class="field-label">課題・懸念タグ</span>
+                <div class="tag-checkbox-grid" id="formTagCheckboxes"></div>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="callNextFollowup">次回フォロー内容</label>
+                <textarea
+                  id="callNextFollowup"
+                  rows="3"
+                  placeholder="例：12/04(金)15:00までに概算見積書と導入スケジュール案をメール送付し、来週火曜の部長レビューに間に合わせる。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="submitCallBtn">
+                商談記録を登録する
+              </button>
+              <button type="button" class="btn" id="resetCallFormBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: MASTER -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <!-- Highlight Tags Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">商談ハイライトタグ管理</h2>
+                <p class="card-subtitle">
+                  課題・懸念・決裁ポイントなど、商談記録に付与するタグを自由に管理できます。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="tagMasterList"></div>
+
+            <form class="master-form" id="tagMasterForm">
+              <h3 class="master-form-title" id="tagFormHeading">新規タグを追加</h3>
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label class="field-label" for="tagNameInput">
+                    タグ名<span class="req">*</span>
+                  </label>
+                  <input type="text" id="tagNameInput" required placeholder="例：予算・費用感" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="tagColorInput">色</label>
+                  <input type="color" id="tagColorInput" value="#0f766e" />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="tagDescInput">説明</label>
+                <input
+                  type="text"
+                  id="tagDescInput"
+                  placeholder="例：価格帯・稟議条件・ROIに関する発言"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="tagSubmitBtn">
+                  タグを追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="tagCancelEditBtn">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Follow-up Email Templates Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">フォローメール定型文管理</h2>
+                <p class="card-subtitle">
+                  一覧画面の「1クリックコピー」で使う件名・本文テンプレートを編集・追加できます。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="templateMasterList"></div>
+
+            <form class="master-form" id="templateMasterForm">
+              <h3 class="master-form-title" id="templateFormHeading">新規定型文を追加</h3>
+              <div class="field-group">
+                <label class="field-label" for="tplNameInput">
+                  テンプレ名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="tplNameInput"
+                  required
+                  placeholder="例：初回商談お礼＋要点共有"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="tplSubjectInput">
+                  件名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="tplSubjectInput"
+                  required
+                  placeholder="例：【御礼】本日のお打ち合わせ要点（{商談タイトル}）"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="tplBodyInput">
+                  本文<span class="req">*</span>
+                </label>
+                <textarea
+                  id="tplBodyInput"
+                  rows="5"
+                  required
+                  placeholder="{相手会社}&#10;&#10;本日は「{商談タイトル}」のお時間をいただきありがとうございました。&#10;&#10;【本日の要点】&#10;{タイムスタンプ要点}&#10;&#10;【次回アクション】&#10;{次回フォロー内容}"
+                ></textarea>
+                <span class="field-hint">
+                  差し込み変数：<code>{相手会社}</code> <code>{商談タイトル}</code>
+                  <code>{実施日}</code> <code>{営業担当}</code> <code>{タイムスタンプ要点}</code>
+                  <code>{次回フォロー内容}</code>
+                  <code>{録画URL}</code>
+                </span>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="tplSubmitBtn">
+                  定型文を追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="tplCancelEditBtn">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DATA -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                全データはブラウザ内で完結して管理されます。定期的なJSONバックアップやローカルフォルダ連携をご活用ください。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. ローカルフォルダ自動保存（File System Access API）</h3>
+              <p id="folderDetailText">
+                Chrome / Edge 等の対応ブラウザでは、PC上の任意フォルダを選択すると
+                <code>tldv-daitai-data.json</code> へ自動保存できます。非対応ブラウザでは自動的に
+                <code>localStorage</code> へ保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="dataChooseFolderBtn">
+                  保存先フォルダを選択
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="dataReconnectFolderBtn">
+                  フォルダを再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="dataManualSaveFolderBtn">
+                  今すぐフォルダへ保存
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm hidden"
+                  id="dataDisconnectFolderBtn"
+                >
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. CSVエクスポート（UTF-8 BOM付き）</h3>
+              <p>
+                登録済みの全商談記録・タイムスタンプ要点・タグ・次回フォロー内容を、Excelで文字化けせず開けるUTF-8（BOM付き）CSVとして出力します。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSONバックアップ・復元</h3>
+              <p>
+                商談記録・ハイライトタグ・フォローメール定型文のすべてをJSON形式で保存・復元できます。別PCへの移行にも便利です。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-sm" id="exportJsonBtn">
+                  JSONバックアップを保存
+                </button>
+                <label class="btn btn-sm file-btn-label" for="importJsonInput">
+                  JSONファイルから復元
+                </label>
+                <input
+                  type="file"
+                  id="importJsonInput"
+                  accept="application/json,.json"
+                  class="sr-only"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>4. サンプル再投入・全データ初期化</h3>
+              <p>
+                操作確認用のサンプルデータ（商談6件・タグ4件・定型文3件）を再投入するか、すべてのデータを0件に初期化します。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="resetAllDataBtn">
+                  全データを初期化（0件）
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/tldv-ai-jisaku-daitai">📖 解説記事：tl;dv代替の考え方と設計ガイド</a>
+          <a href="/app-kaihatsu">🛠️ 自作業務アプリ開発の相談・事例</a>
+          <a href="/ai-monetize-lab">🏠 AIマネタイズラボ トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本アプリはブラウザ内完結（外部サーバー送信なし）で動作する無料体験版です。Zoom / Google
+          Meet
+          への自動録画Bot参加や自動文字起こし機能は含まれていません。録画URLの共有権限や顧客情報の取り扱いを含め、業務利用・テスト利用はすべてご自身の責任にて行ってください。本体験版は個別サポート対象外です。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

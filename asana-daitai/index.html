@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>プロジェクト工程＆マイルストーン・タスク進捗ボード｜Asana代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Asana代替のプロジェクト工程・マイルストーン・タスク進捗ボード無料体験版。ブラウザ内完結・外部送信なしで、タスクCRUD、プロジェクト＆担当者マスタ管理、ローカルフォルダ自動保存、CSV/JSON出力を体験できます。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Asana代替・無料体験版</span>
+          <h1 class="brand-title">プロジェクト工程＆マイルストーン・タスク進捗ボード</h1>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="header-new-task-btn">
+          ＋ 新規タスク
+        </button>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <div class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </div>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="bar-connect-folder-btn">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-warning btn-sm hidden" id="bar-reconnect-folder-btn">
+            フォルダへ再接続
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前のご注意：</strong>
+        本ツールは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。また、<strong>このURLをチームメンバーや取引先へ共有してもデータは自動同期されません</strong>（共有する場合は「データ保存・連携」タブのJSONバックアップまたは共有フォルダ保存をご利用ください）。動作体験版のため自己責任にてご利用いただき、個別サポートは対象外となります。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能メニュー">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. タスク進捗ボード
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. タスク登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. マスタ管理（PJ・担当者）
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ保存・連携
+        </button>
+      </nav>
+
+      <!-- TAB 1: LIST -->
+      <section class="tab-panel" id="tab-list" data-panel="list">
+        <div class="kpi-grid" aria-label="進捗サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総タスク数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">進行中</div>
+            <div class="kpi-value is-primary" id="kpi-in-progress">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">マイルストーン数</div>
+            <div class="kpi-value is-accent" id="kpi-milestone">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">期限超過</div>
+            <div class="kpi-value is-danger" id="kpi-overdue">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">絞り込み・検索</h2>
+              <p class="card-subtitle">
+                プロジェクト・ステータス・担当者・マイルストーンで即座にフィルタできます
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="reset-filters-btn">条件をクリア</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-search">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-search"
+                placeholder="タスク名・工程・メモで検索..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-project">プロジェクト</label>
+              <select id="filter-project">
+                <option value="">すべてのプロジェクト</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="">すべてのステータス</option>
+                <option value="未着手">未着手</option>
+                <option value="進行中">進行中</option>
+                <option value="レビュー中">レビュー中</option>
+                <option value="完了">完了</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-owner">担当者</label>
+              <select id="filter-owner">
+                <option value="">すべての担当者</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="quick-filter-chips" aria-label="クイック絞り込み">
+            <button type="button" class="chip-btn active" data-quick-filter="all">すべて</button>
+            <button type="button" class="chip-btn" data-quick-filter="milestone">
+              ◆ マイルストーンのみ
+            </button>
+            <button type="button" class="chip-btn" data-quick-filter="overdue">期限超過のみ</button>
+          </div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="list-count-text">0件表示</span>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary btn-sm" id="list-add-task-btn">
+              ＋ タスクを追加
+            </button>
+          </div>
+        </div>
+
+        <div class="record-list" id="task-list" aria-live="polite"></div>
+      </section>
+
+      <!-- TAB 2: FORM -->
+      <section class="tab-panel hidden" id="tab-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規タスクを登録</h2>
+              <p class="card-subtitle">
+                工程（セクション）・期日・マイルストーン指定まで1画面で登録・編集できます
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="task-edit-banner">
+            <span id="task-edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancel-task-edit-btn">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="task-form" novalidate>
+            <input type="hidden" id="task-id" />
+
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="task-title">
+                  タスク名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="task-title"
+                  placeholder="例：トップページデザイン最終承認"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-project">プロジェクト</label>
+                <select id="task-project"></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-section">セクション / 工程</label>
+                <input
+                  type="text"
+                  id="task-section"
+                  list="section-suggestions"
+                  placeholder="例：要件定義・企画 / 実装・構築"
+                />
+                <datalist id="section-suggestions">
+                  <option value="要件定義・企画"></option>
+                  <option value="デザイン・設計"></option>
+                  <option value="実装・構築"></option>
+                  <option value="データ移行"></option>
+                  <option value="テスト・検収"></option>
+                  <option value="リリース・運用"></option>
+                </datalist>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-owner">担当者</label>
+                <select id="task-owner"></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-priority">優先度</label>
+                <select id="task-priority">
+                  <option value="高">高</option>
+                  <option value="中" selected>中</option>
+                  <option value="低">低</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-start-date">開始日</label>
+                <input type="date" id="task-start-date" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-due-date">期日</label>
+                <input type="date" id="task-due-date" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="task-status">ステータス</label>
+                <select id="task-status">
+                  <option value="未着手">未着手</option>
+                  <option value="進行中">進行中</option>
+                  <option value="レビュー中">レビュー中</option>
+                  <option value="完了">完了</option>
+                </select>
+              </div>
+
+              <div class="field-group milestone-field-group">
+                <span class="field-label">マイルストーン判定</span>
+                <label class="checkbox-row" for="task-milestone">
+                  <input type="checkbox" id="task-milestone" />
+                  <span>マイルストーン（重要節目）としてマークする</span>
+                </label>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="task-memo">メモ・申し送り</label>
+                <textarea
+                  id="task-memo"
+                  placeholder="前提条件・確認事項・関連ドキュメントの保管場所などを記入"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="task-submit-btn">
+                タスクを登録する
+              </button>
+              <button type="button" class="btn" id="task-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: MASTER -->
+      <section class="tab-panel hidden" id="tab-master" data-panel="master">
+        <div class="master-grid">
+          <!-- プロジェクトマスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">プロジェクトマスタ</h2>
+                <p class="card-subtitle">
+                  登録・編集・削除した内容はタスク入力や絞り込みに即時反映されます
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="project-master-list"></div>
+
+            <form class="master-form" id="project-master-form" novalidate>
+              <input type="hidden" id="project-edit-id" />
+              <div class="edit-banner hidden" id="project-edit-banner">
+                <span id="project-edit-banner-text">プロジェクトを編集中</span>
+                <button type="button" class="btn btn-sm" id="cancel-project-edit-btn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="project-name">
+                  プロジェクト名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="project-name"
+                  placeholder="例：コーポレートサイト刷新"
+                  required
+                />
+              </div>
+
+              <div class="master-form-two-col">
+                <div class="field-group">
+                  <label class="field-label" for="project-manager">責任者</label>
+                  <input type="text" id="project-manager" placeholder="例：佐藤 健一" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="project-deadline">納期</label>
+                  <input type="date" id="project-deadline" />
+                </div>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="project-submit-btn">
+                  プロジェクトを追加
+                </button>
+                <button type="button" class="btn btn-sm" id="project-reset-btn">クリア</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 担当者マスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">担当者マスタ</h2>
+                <p class="card-subtitle">
+                  チームメンバーの氏名と役割を管理します（追加・編集・削除対応）
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="member-master-list"></div>
+
+            <form class="master-form" id="member-master-form" novalidate>
+              <input type="hidden" id="member-edit-id" />
+              <div class="edit-banner hidden" id="member-edit-banner">
+                <span id="member-edit-banner-text">担当者を編集中</span>
+                <button type="button" class="btn btn-sm" id="cancel-member-edit-btn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="member-name">
+                  氏名<span class="req">*</span>
+                </label>
+                <input type="text" id="member-name" placeholder="例：佐藤 健一" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="member-role">役割</label>
+                <input type="text" id="member-role" placeholder="例：PM / 進行管理" />
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="member-submit-btn">
+                  担当者を追加
+                </button>
+                <button type="button" class="btn btn-sm" id="member-reset-btn">クリア</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DATA -->
+      <section class="tab-panel hidden" id="tab-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                すべてのデータはあなたの端末内にのみ保存されます。バックアップや他PCへの引き継ぎにご活用ください。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. ローカルフォルダ自動保存（PC推奨）</h3>
+              <p id="folder-sync-description">
+                Chrome / Edge の File System Access API を使い、指定フォルダ内の
+                <code>asana-daitai-data.json</code>
+                へ変更のたびに自動保存します。非対応ブラウザでは自動的にブラウザ内保存（localStorage）へフォールバックします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="data-connect-folder-btn">
+                  保存先フォルダを選択
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-warning btn-sm hidden"
+                  id="data-reconnect-folder-btn"
+                >
+                  前回フォルダへ再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="data-disconnect-folder-btn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. CSVエクスポート（Excel対応）</h3>
+              <p>
+                全タスク一覧を
+                UTF-8（BOM付き）のCSVファイルとしてダウンロードします。Excelで文字化けせずにそのまま開けます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-csv-btn">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSONバックアップ・復元</h3>
+              <p>
+                タスク・プロジェクトマスタ・担当者マスタの全データをJSON形式で保存・復元します。別PCやチームメンバーへの受け渡しに便利です。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">
+                  JSONバックアップ保存
+                </button>
+                <label class="btn btn-sm file-input-label" for="import-json-input">
+                  JSONから復元
+                </label>
+                <input type="file" id="import-json-input" accept=".json,application/json" hidden />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>4. サンプル再投入・全データ初期化</h3>
+              <p>
+                体験用のサンプルデータ（6タスク・3プロジェクト・3担当者）へ戻すか、全データを0件にリセットします。誤操作防止のため実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="seed-sample-btn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/asana-ai-jisaku-daitai">解説記事：Asana代替をAI自作する手順</a>
+          <a href="/app-kaihatsu">業務アプリ自作・無料デモ一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作し、入力データの外部送信・サーバー保存は一切行いません。URLを他者へ共有してもデータは自動同期されません。本デモの利用により生じたいかなる損害についても当サイトは責任を負いかねます（自己責任でのご利用・個別サポート対象外）。重要な業務データは定期的にJSON/CSVバックアップを取得してください。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

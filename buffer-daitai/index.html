@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SNS予約投稿カレンダー＆マルチチャネル下書きボード｜Buffer代替・動作体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Buffer代替・無料体験版</span>
+          <h1 class="brand-title">SNS予約投稿カレンダー＆マルチチャネル下書きボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-post-btn">
+            ＋ 新規投稿を作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="bar-connect-folder-btn">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-warning btn-sm hidden" id="bar-reconnect-folder-btn">
+            フォルダへ再接続
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力した投稿案やアカウント設定は外部サーバーへ一切送信されません（ブラウザ内保存／任意でローカルフォルダ自動保存）。なお、X・Instagram・Threads・LinkedIn・Facebook
+        等の<strong
+          >各SNSへの自動投稿を実行するには、各社の公式API連携またはGAS（Google Apps
+          Script）連携が必要</strong
+        >です。本体験版は投稿企画・下書き管理・予約スケジュール整理・本文ワンクリックコピーまでを無料でお試しいただけます。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="list">投稿カレンダー・一覧</button>
+        <button type="button" class="tab-btn" data-tab="form">投稿作成・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">チャネル・ハッシュタグ設定</button>
+        <button type="button" class="tab-btn" data-tab="data">データ管理・CSV出力</button>
+      </nav>
+
+      <!-- Tab 1: List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="投稿サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総投稿ストック</div>
+            <div class="kpi-value" id="kpi-total">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">予約待ち</div>
+            <div class="kpi-value is-primary" id="kpi-scheduled">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">投稿済</div>
+            <div class="kpi-value is-success" id="kpi-published">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">対象チャネル数</div>
+            <div class="kpi-value is-accent" id="kpi-channels">0 チャネル</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">投稿ストック検索・絞り込み</h2>
+              <p class="card-subtitle">
+                チャネル・ステータス・キーワードで絞り込み、ステータス変更や本文コピーをすぐ実行できます。
+              </p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="filter-reset-btn">絞り込み解除</button>
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-search">キーワード検索</label>
+              <input
+                type="search"
+                id="filter-search"
+                placeholder="タイトル・本文・ハッシュタグで検索..."
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-channel">対象チャネル</label>
+              <select id="filter-channel">
+                <option value="all">すべてのチャネル</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="all">すべて</option>
+                <option value="下書き">下書き</option>
+                <option value="予約待ち">予約待ち</option>
+                <option value="投稿済">投稿済</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-sort">並び順</label>
+              <select id="filter-sort">
+                <option value="schedule_asc">投稿予定日時（近い順）</option>
+                <option value="schedule_desc">投稿予定日時（遠い順）</option>
+                <option value="updated_desc">更新日時（新しい順）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="status-chips" aria-label="クイックステータス絞り込み"></div>
+        </div>
+
+        <div class="record-list" id="post-list"></div>
+      </section>
+
+      <!-- Tab 2: Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="post-form-heading">新規SNS投稿を作成</h2>
+              <p class="card-subtitle">
+                選択したチャネルの文字数上限に合わせて、本文の文字数をリアルタイムでチェックします。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="post-edit-banner">
+            <span id="post-edit-banner-text">投稿を編集中です</span>
+            <button type="button" class="btn btn-sm" id="post-cancel-edit-btn">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="post-form" novalidate>
+            <input type="hidden" id="post-id" />
+
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="post-title">
+                  <span>タイトル / 管理メモ<span class="req">*</span></span>
+                </label>
+                <input
+                  type="text"
+                  id="post-title"
+                  placeholder="例：朝の業務効率化Tips（X向け短文）"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="post-channel">
+                  <span>対象チャネル<span class="req">*</span></span>
+                </label>
+                <select id="post-channel" required></select>
+                <span class="field-hint" id="post-channel-hint"></span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="post-status">
+                  <span>ステータス<span class="req">*</span></span>
+                </label>
+                <select id="post-status" required>
+                  <option value="下書き">下書き</option>
+                  <option value="予約待ち">予約待ち</option>
+                  <option value="投稿済">投稿済</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="post-date">
+                  <span>投稿予定日<span class="req">*</span></span>
+                </label>
+                <input type="date" id="post-date" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="post-time">
+                  <span>投稿時刻<span class="req">*</span></span>
+                </label>
+                <input type="time" id="post-time" required />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="post-body">
+                  <span>本文<span class="req">*</span></span>
+                  <span class="char-counter" id="post-char-counter">0 / 140 文字</span>
+                </label>
+                <textarea
+                  id="post-body"
+                  rows="6"
+                  placeholder="SNSに投稿する本文を入力してください..."
+                  required
+                ></textarea>
+                <span class="field-hint" id="post-body-hint">
+                  本文とハッシュタグを合わせた総文字数も保存・コピー時に確認できます。
+                </span>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="post-hashtags">
+                  <span>ハッシュタグ</span>
+                  <span class="field-hint" id="post-total-counter">合計：0 文字</span>
+                </label>
+                <input
+                  type="text"
+                  id="post-hashtags"
+                  placeholder="例：#AI活用 #業務効率化 #SNS運用"
+                />
+                <div class="hashtag-helper-row">
+                  <select id="post-hashtag-preset" aria-label="定番ハッシュタグセットを選択">
+                    <option value="">定番ハッシュタグセットから挿入...</option>
+                  </select>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    id="insert-hashtag-set-btn"
+                  >
+                    タグを追加挿入
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="btn-row" style="margin-top: 16px">
+              <button type="submit" class="btn btn-primary" id="post-submit-btn">投稿を保存</button>
+              <button type="button" class="btn" id="post-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <!-- Channel master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">運用チャネル設定</h2>
+                <p class="card-subtitle">
+                  X・Instagram・Threads・LinkedIn・Facebook
+                  などの運用アカウントと文字数上限を管理します。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="channel-master-list"></div>
+
+            <form class="master-form" id="channel-form" novalidate>
+              <input type="hidden" id="channel-id" />
+              <div class="edit-banner hidden" id="channel-edit-banner">
+                <span id="channel-edit-banner-text">チャネルを編集中</span>
+                <button type="button" class="btn btn-sm" id="channel-cancel-edit-btn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label class="field-label" for="channel-name">
+                    <span>チャネル名<span class="req">*</span></span>
+                  </label>
+                  <input
+                    type="text"
+                    id="channel-name"
+                    list="channel-name-presets"
+                    placeholder="例：X / Instagram / Facebook"
+                    required
+                  />
+                  <datalist id="channel-name-presets">
+                    <option value="X"></option>
+                    <option value="Instagram"></option>
+                    <option value="Threads"></option>
+                    <option value="LinkedIn"></option>
+                    <option value="Facebook"></option>
+                  </datalist>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="channel-limit">
+                    <span>文字数上限<span class="req">*</span></span>
+                  </label>
+                  <input
+                    type="number"
+                    id="channel-limit"
+                    min="1"
+                    max="100000"
+                    step="1"
+                    placeholder="140"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="channel-account-id">
+                  <span>アカウントID / ページ名<span class="req">*</span></span>
+                </label>
+                <input
+                  type="text"
+                  id="channel-account-id"
+                  placeholder="例：@mybrand_jp / 株式会社〇〇 公式"
+                  required
+                />
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="channel-submit-btn">
+                  チャネルを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Hashtag Set master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">定番ハッシュタグセット</h2>
+                <p class="card-subtitle">
+                  投稿作成フォームからワンクリックで挿入できる定番タグの組み合わせを登録します。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="hashtag-master-list"></div>
+
+            <form class="master-form" id="hashtag-form" novalidate>
+              <input type="hidden" id="hashtag-id" />
+              <div class="edit-banner hidden" id="hashtag-edit-banner">
+                <span id="hashtag-edit-banner-text">ハッシュタグセットを編集中</span>
+                <button type="button" class="btn btn-sm" id="hashtag-cancel-edit-btn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="hashtag-name">
+                  <span>セット名<span class="req">*</span></span>
+                </label>
+                <input
+                  type="text"
+                  id="hashtag-name"
+                  placeholder="例：新機能・リリース告知用"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="hashtag-tags">
+                  <span>タグ一覧<span class="req">*</span></span>
+                </label>
+                <textarea
+                  id="hashtag-tags"
+                  rows="3"
+                  placeholder="例：#AI活用 #業務効率化 #個人開発 #SNS運用"
+                  required
+                ></textarea>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="hashtag-submit-btn">
+                  ハッシュタグセットを追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                すべてブラウザ内で処理されます。ローカルフォルダ自動保存やJSON/CSV書き出しで手元にデータを残せます。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>ローカルフォルダ自動保存（File System Access API）</h3>
+              <p id="fs-detail-text">
+                PC版Chrome / Edge等では、手元のフォルダを選択すると変更のたびに
+                <code>buffer-daitai-data.json</code>
+                へ自動保存されます。非対応ブラウザではブラウザ内（localStorage）に自動保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="data-connect-folder-btn">
+                  保存先フォルダを選択
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-warning btn-sm hidden"
+                  id="data-reconnect-folder-btn"
+                >
+                  フォルダへ再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="data-disconnect-folder-btn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSVエクスポート（UTF-8 BOM付き）</h3>
+              <p>
+                現在の投稿ストック一覧をExcelで文字化けしないUTF-8
+                BOM付きCSVファイルとしてダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-csv-btn">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ / 復元</h3>
+              <p>
+                投稿ストック・運用チャネル・定番ハッシュタグセットをまとめてJSON形式で保存・復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">
+                  JSONをバックアップ
+                </button>
+                <label class="btn btn-sm" for="import-json-input"> JSONから復元 </label>
+                <input
+                  type="file"
+                  id="import-json-input"
+                  class="file-input-hidden"
+                  accept="application/json,.json"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプル再投入・全データ初期化</h3>
+              <p>
+                動作確認用にサンプルデータ（6投稿・4チャネル・3タグセット）を戻すか、全データを0件にリセットできます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseed-sample-btn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/buffer-ai-jisaku-daitai">Buffer代替・AI自作の解説記事へ戻る</a>
+          <a href="/app-kaihatsu">アプリ開発・自作ツール記事一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本アプリはブラウザ内完結の無料体験版です。入力データはお客様のブラウザまたは選択したローカルフォルダのみに保存され、外部サーバーへ送信されません。<br />
+          ※各SNS（X / Instagram / Threads / LinkedIn / Facebook
+          等）への自動投稿を行うには、各サービスの公式APIまたはGAS（Google Apps
+          Script）連携の実装が別途必要です。<br />
+          ※本ツールの利用・データ管理は自己責任でお願いいたします。重要なデータは定期的にJSONまたはCSV形式でバックアップしてください。なお、本体験版およびカスタマイズに関する個別サポートは対象外です。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

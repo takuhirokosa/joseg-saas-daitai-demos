@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>入出庫記録＆在庫残数・発注点アラート台帳｜zaico代替・動作体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">zaico代替・無料体験版</span>
+          <h1 class="brand-title">
+            入出庫記録＆在庫残数・発注点アラート台帳｜zaico代替・動作体験版
+          </h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-item-btn">
+            ＋ 新規品目を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar">
+      <div class="storage-bar-inner">
+        <div class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </div>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="bar-pick-folder-btn">
+            保存先フォルダを選択
+          </button>
+          <button type="button" class="btn btn-warning btn-sm hidden" id="bar-reconnect-btn">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm hidden" id="bar-save-now-btn">
+            今すぐ保存
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        本ツールは<strong>ブラウザ内完結・外部送信なし</strong>で動作する無料体験版です。入力データはお使いのブラウザ内（または選択したローカルフォルダ）にのみ保存されます。
+        複数倉庫・複数拠点での同時スマホバーコード読取やリアルタイム同期を行うには、クラウドDB接続（Supabase等）が必要です。
+        本ツールの利用は<strong>自己責任・個別サポート対象外</strong>となりますので、大切なデータは定期的にJSON／CSVでバックアップしてください。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="list">在庫一覧・入出庫</button>
+        <button type="button" class="tab-btn" data-tab="form">品目登録・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">保管場所・仕入先マスタ</button>
+        <button type="button" class="tab-btn" data-tab="data">データ保存・CSV・初期化</button>
+      </nav>
+
+      <!-- Tab 1: 在庫一覧・入出庫 -->
+      <section id="tab-list" class="tab-panel" data-panel="list">
+        <div class="kpi-grid" id="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">管理品目数</div>
+            <div class="kpi-value" id="kpi-item-count">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">総在庫点数</div>
+            <div class="kpi-value is-primary" id="kpi-total-stock">0 点</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">発注点割れアラート</div>
+            <div class="kpi-value is-danger" id="kpi-alert-count">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">在庫評価額合計</div>
+            <div class="kpi-value" id="kpi-total-value">¥0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">絞り込み・検索</h2>
+              <p class="card-subtitle">
+                各品目カードの「+1 入庫」「-1 出庫」ボタンで在庫数を1クリック更新できます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="filter-reset-btn">絞り込み解除</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-keyword">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-keyword"
+                placeholder="品番・品名・仕入先・備考で検索"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-category">カテゴリ</label>
+              <select id="filter-category">
+                <option value="">すべてのカテゴリ</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-location">保管場所</label>
+              <select id="filter-location">
+                <option value="">すべての保管場所</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-alert">在庫状態</label>
+              <select id="filter-alert">
+                <option value="all">すべて表示</option>
+                <option value="alert">発注点割れのみ</option>
+                <option value="normal">正常在庫のみ</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="alert-chips">
+            <button type="button" class="chip-btn active" data-alert-filter="all">すべて</button>
+            <button type="button" class="chip-btn" data-alert-filter="alert">
+              <span class="chip-dot chip-dot-danger"></span>
+              発注点割れアラート
+            </button>
+            <button type="button" class="chip-btn" data-alert-filter="normal">
+              <span class="chip-dot chip-dot-success"></span>
+              正常在庫
+            </button>
+          </div>
+        </div>
+
+        <div class="list-summary-bar" id="list-summary-bar"></div>
+        <div class="record-list" id="inventory-list"></div>
+      </section>
+
+      <!-- Tab 2: 品目登録・編集 -->
+      <section id="tab-form" class="tab-panel hidden" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="item-form-title">新規在庫品目の登録</h2>
+              <p class="card-subtitle">
+                品番・現在在庫数・発注点（アラート閾値）・単価などを登録・編集できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="item-edit-banner">
+            <span id="item-edit-banner-text">編集中：</span>
+            <button type="button" class="btn btn-sm" id="item-cancel-edit-btn">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="item-form" novalidate>
+            <input type="hidden" id="item-id" />
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="item-sku">
+                  品番 / SKU<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="item-sku"
+                  required
+                  placeholder="例：SKU-1001"
+                  autocomplete="off"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="item-name"> 品名<span class="req">*</span> </label>
+                <input
+                  type="text"
+                  id="item-name"
+                  required
+                  placeholder="例：ダンボール箱 60サイズ（宅配用）"
+                  autocomplete="off"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="item-category">カテゴリ</label>
+                <input
+                  type="text"
+                  id="item-category"
+                  list="category-suggestions"
+                  placeholder="例：梱包資材 / 消耗品 / 電子部品"
+                  autocomplete="off"
+                />
+                <datalist id="category-suggestions">
+                  <option value="梱包資材"></option>
+                  <option value="消耗品"></option>
+                  <option value="電子部品"></option>
+                  <option value="事務用品"></option>
+                  <option value="工具・備品"></option>
+                  <option value="商品在庫"></option>
+                </datalist>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="item-location">保管場所</label>
+                <select id="item-location">
+                  <option value="">未設定</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="item-stock">
+                  現在在庫数<span class="req">*</span>
+                </label>
+                <input type="number" id="item-stock" min="0" step="1" value="0" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="item-unit"> 単位<span class="req">*</span> </label>
+                <select id="item-unit" required>
+                  <option value="個">個</option>
+                  <option value="箱">箱</option>
+                  <option value="本">本</option>
+                  <option value="袋">袋</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="item-reorder-point">
+                  発注点（アラート閾値）<span class="req">*</span>
+                </label>
+                <input type="number" id="item-reorder-point" min="0" step="1" value="5" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="item-unit-price">
+                  単価（円）<span class="req">*</span>
+                </label>
+                <input type="number" id="item-unit-price" min="0" step="1" value="0" required />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="item-supplier">仕入先</label>
+                <select id="item-supplier">
+                  <option value="">未設定</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="item-note">備考</label>
+                <textarea
+                  id="item-note"
+                  placeholder="発注単位・検品ルール・棚番メモなど"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="item-submit-btn">
+                品目を登録する
+              </button>
+              <button type="button" class="btn" id="item-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: 保管場所・仕入先マスタ -->
+      <section id="tab-master" class="tab-panel hidden" data-panel="master">
+        <div class="master-grid">
+          <!-- 保管場所・倉庫マスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">保管場所・倉庫マスタ</h2>
+                <p class="card-subtitle">棚番や倉庫エリアを登録・編集・削除できます。</p>
+              </div>
+            </div>
+
+            <div class="master-list" id="location-master-list"></div>
+
+            <div class="edit-banner hidden" id="location-edit-banner">
+              <span id="location-edit-banner-text">編集中：</span>
+              <button type="button" class="btn btn-sm" id="location-cancel-edit-btn">
+                キャンセル
+              </button>
+            </div>
+
+            <form class="master-form" id="location-form" novalidate>
+              <input type="hidden" id="location-id" />
+              <div class="field-group">
+                <label class="field-label" for="location-name">
+                  場所名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="location-name"
+                  required
+                  placeholder="例：第1倉庫 A棚"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="location-desc">説明</label>
+                <input
+                  type="text"
+                  id="location-desc"
+                  placeholder="例：主力商品・回転率の高い梱包資材エリア"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="location-submit-btn">
+                  保管場所を追加
+                </button>
+                <button type="button" class="btn btn-sm" id="location-reset-btn">クリア</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 仕入先マスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">仕入先マスタ</h2>
+                <p class="card-subtitle">発注先・リードタイム目安・連絡先メモを管理します。</p>
+              </div>
+            </div>
+
+            <div class="master-list" id="supplier-master-list"></div>
+
+            <div class="edit-banner hidden" id="supplier-edit-banner">
+              <span id="supplier-edit-banner-text">編集中：</span>
+              <button type="button" class="btn btn-sm" id="supplier-cancel-edit-btn">
+                キャンセル
+              </button>
+            </div>
+
+            <form class="master-form" id="supplier-form" novalidate>
+              <input type="hidden" id="supplier-id" />
+              <div class="field-group">
+                <label class="field-label" for="supplier-name">
+                  仕入先名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="supplier-name"
+                  required
+                  placeholder="例：株式会社ヤマト資材商事"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="supplier-leadtime">リードタイム目安</label>
+                <input
+                  type="text"
+                  id="supplier-leadtime"
+                  placeholder="例：2〜3営業日"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="supplier-contact">連絡先メモ</label>
+                <input
+                  type="text"
+                  id="supplier-contact"
+                  placeholder="例：担当：高橋 / メール発注"
+                  autocomplete="off"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="supplier-submit-btn">
+                  仕入先を追加
+                </button>
+                <button type="button" class="btn btn-sm" id="supplier-reset-btn">クリア</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ保存・CSV・初期化 -->
+      <section id="tab-data" class="tab-panel hidden" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・バックアップ</h2>
+              <p class="card-subtitle">
+                ブラウザ内保存（localStorage）に加え、ローカルフォルダ自動保存・CSV出力・JSONバックアップに対応しています。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>ローカルフォルダ自動保存（PC向け）</h3>
+              <p id="fs-detail-status">
+                Chrome / Edge の File System Access API を使うと、指定フォルダ内の JSON
+                ファイルへ自動保存できます。非対応ブラウザでは localStorage へ自動保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="data-pick-folder-btn">
+                  保存先フォルダを選択
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-warning btn-sm hidden"
+                  id="data-reconnect-folder-btn"
+                >
+                  フォルダへ再接続
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm hidden"
+                  id="data-save-now-btn"
+                >
+                  今すぐファイル保存
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="data-disconnect-folder-btn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSVエクスポート（Excel対応・UTF-8 BOM）</h3>
+              <p>
+                現在の在庫台帳を UTF-8（BOM付き）CSV でダウンロードします。Excel
+                で文字化けせずそのまま開いて棚卸し・発注検討に利用できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-csv-btn">
+                  在庫一覧をCSV出力
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ・復元</h3>
+              <p>
+                在庫品目・保管場所マスタ・仕入先マスタをまとめて JSON
+                ファイルに保存、または別端末へ復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">
+                  JSONバックアップを保存
+                </button>
+                <label class="btn btn-sm file-input-label" for="import-json-input">
+                  JSONから復元
+                </label>
+                <input
+                  type="file"
+                  id="import-json-input"
+                  accept=".json,application/json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプル再投入・全データ初期化</h3>
+              <p>
+                動作確認用に初期サンプル（6品目・3倉庫・3仕入先）を再投入したり、すべてのデータを0件へリセットできます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseed-sample-btn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/zaico-ai-jisaku-daitai">zaico代替・AI自作解説記事を読む</a>
+          <a href="/app-kaihatsu">業務アプリ開発・導入のご相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズ研究所トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作し、入力データの外部送信は一切行いません。
+          複数倉庫での同時スマホバーコード読取やチーム間リアルタイム同期にはクラウドDB接続（Supabase等）が別途必要です。
+          本体験版の利用は自己責任とし、個別サポートの対象外となります。実運用時は定期的なJSON／CSVバックアップをおすすめします。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

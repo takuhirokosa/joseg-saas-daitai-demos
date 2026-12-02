@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>少人数向けSFA＆商談フェーズ・売上予測台帳｜Salesforce代替・動作体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Salesforce代替・無料体験版</span>
+          <h1 class="brand-title">少人数向けSFA＆商談フェーズ・売上予測台帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-deal-btn">
+            ＋ 新規商談を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）自動保存
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm hidden" id="storage-reconnect-btn">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="storage-open-data-btn">
+            保存設定・出力
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        入力した商談・マスタデータはすべてお使いのブラウザ内（または連携したローカルフォルダ）に完結して保存され、外部サーバーへ送信されません。このページのURLを社内メンバーや取引先へ共有してもデータは自動同期されないため、チーム共有やバックアップには「データ保存・出力」タブのフォルダ連携またはJSON／CSV出力をご利用ください。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="画面切り替え">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+          id="tab-btn-list"
+        >
+          1. 商談一覧・売上予測
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="form"
+          id="tab-btn-form"
+        >
+          2. 商談登録・編集
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="master"
+          id="tab-btn-master"
+        >
+          3. マスタ管理（取引先・営業）
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="data"
+          id="tab-btn-data"
+        >
+          4. データ保存・出力
+        </button>
+      </nav>
+
+      <!-- Tab 1: 商談一覧・売上予測 -->
+      <section class="tab-panel" id="panel-list" data-panel="list" role="tabpanel">
+        <div class="kpi-grid" aria-label="主要KPI">
+          <div class="kpi-card">
+            <div class="kpi-label">総商談数</div>
+            <div class="kpi-value" id="kpi-total-count">0件</div>
+            <div class="kpi-sub" id="kpi-total-sub">進行中 0件 / 受注 0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">加重売上予測額</div>
+            <div class="kpi-value is-primary" id="kpi-weighted-amount">¥0</div>
+            <div class="kpi-sub">金額 × 受注確度（失注除く）</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">受注確定額</div>
+            <div class="kpi-value is-success" id="kpi-won-amount">¥0</div>
+            <div class="kpi-sub" id="kpi-won-sub">受注 0件の合計</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">今月完了予定数</div>
+            <div class="kpi-value is-warning" id="kpi-this-month-count">0件</div>
+            <div class="kpi-sub" id="kpi-this-month-sub">対象月</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">商談の絞り込み・検索</h2>
+              <p class="card-subtitle">
+                キーワード・フェーズ・担当営業で一覧を絞り込み、カード上でフェーズを即更新できます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="filter-reset-btn">
+              絞り込みをリセット
+            </button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-search">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-search"
+                placeholder="商談名・取引先・キーマン・メモで検索"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-phase">フェーズ</label>
+              <select id="filter-phase">
+                <option value="">すべてのフェーズ</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-owner">担当営業</label>
+              <select id="filter-owner">
+                <option value="">すべての担当営業</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-sort">並び順</label>
+              <select id="filter-sort">
+                <option value="closeDateAsc">完了予定日が近い順</option>
+                <option value="amountDesc">金額が高い順</option>
+                <option value="weightedDesc">加重予測額が高い順</option>
+                <option value="updatedDesc">更新が新しい順</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="phase-chips" aria-label="フェーズ別クイック絞り込み"></div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="list-result-count">表示中：0件</span>
+          <button type="button" class="btn btn-primary btn-sm" id="list-add-deal-btn">
+            ＋ 商談を追加
+          </button>
+        </div>
+
+        <div class="record-list" id="deal-list"></div>
+      </section>
+
+      <!-- Tab 2: 商談登録・編集 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="deal-form-heading">新規商談の登録</h2>
+              <p class="card-subtitle">
+                取引先企業・担当営業はマスタから候補選択できるほか、直接入力にも対応しています。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="deal-edit-banner">
+            <span id="deal-edit-banner-text">商談を編集中です</span>
+            <button type="button" class="btn btn-sm" id="deal-cancel-edit-btn">
+              編集をキャンセルして新規作成へ
+            </button>
+          </div>
+
+          <form id="deal-form">
+            <input type="hidden" id="deal-id" />
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="deal-name">
+                  商談名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="deal-name"
+                  required
+                  placeholder="例：基幹受発注クラウド刷新プロジェクト"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="deal-account">
+                  取引先企業名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="deal-account"
+                  list="account-datalist"
+                  required
+                  placeholder="例：株式会社あかつき精機"
+                />
+                <datalist id="account-datalist"></datalist>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="deal-keyperson">キーマン氏名</label>
+                <input
+                  type="text"
+                  id="deal-keyperson"
+                  placeholder="例：高橋 誠（情報システム部長）"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="deal-phase">
+                  フェーズ<span class="req">*</span>
+                </label>
+                <select id="deal-phase" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="deal-owner">
+                  担当営業<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="deal-owner"
+                  list="rep-datalist"
+                  required
+                  placeholder="例：佐藤 健太"
+                />
+                <datalist id="rep-datalist"></datalist>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="deal-amount">
+                  金額（円）<span class="req">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="deal-amount"
+                  min="0"
+                  step="10000"
+                  required
+                  placeholder="例：1800000"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="deal-probability">
+                  受注確度（%）<span class="req">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="deal-probability"
+                  min="0"
+                  max="100"
+                  step="5"
+                  required
+                  placeholder="0〜100"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="deal-close-date">
+                  完了予定日<span class="req">*</span>
+                </label>
+                <input type="date" id="deal-close-date" required />
+              </div>
+
+              <div class="field-group">
+                <span class="field-label">加重売上予測（自動計算）</span>
+                <div class="computed-box" id="deal-weighted-preview">¥0</div>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="deal-memo">商談活動メモ</label>
+                <textarea
+                  id="deal-memo"
+                  placeholder="次回アクション・決裁フロー・競合状況・見積条件などを記録"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="deal-submit-btn">
+                商談を登録する
+              </button>
+              <button type="button" class="btn" id="deal-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: マスタ管理 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master" role="tabpanel">
+        <div class="master-grid">
+          <!-- 取引先企業マスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">取引先企業マスタ</h2>
+                <p class="card-subtitle">
+                  商談登録時の入力候補として連携します（追加・全項目編集・削除に対応）。
+                </p>
+              </div>
+              <span class="badge badge-neutral" id="account-count-badge">0社</span>
+            </div>
+
+            <div class="master-list" id="account-master-list"></div>
+
+            <div class="edit-banner hidden" id="account-edit-banner">
+              <span id="account-edit-banner-text">取引先を編集中</span>
+              <button type="button" class="btn btn-sm" id="account-cancel-edit-btn">
+                キャンセル
+              </button>
+            </div>
+
+            <form class="master-form" id="account-form">
+              <input type="hidden" id="account-id" />
+              <div class="field-group">
+                <label class="field-label" for="account-name">
+                  企業名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="account-name"
+                  required
+                  placeholder="例：株式会社あかつき精機"
+                />
+              </div>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="account-industry">業種</label>
+                  <input type="text" id="account-industry" placeholder="例：精密機械製造" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="account-contact-person">担当者</label>
+                  <input type="text" id="account-contact-person" placeholder="例：高橋 誠" />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="account-contact-info">連絡先</label>
+                <input
+                  type="text"
+                  id="account-contact-info"
+                  placeholder="例：03-5555-0101 / takahashi@example.co.jp"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="account-submit-btn">
+                  取引先を追加
+                </button>
+                <button type="button" class="btn btn-sm" id="account-reset-btn">クリア</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 営業担当マスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">営業担当マスタ</h2>
+                <p class="card-subtitle">
+                  営業メンバーと月間売上目標を管理し、商談の担当候補・絞り込みに反映します。
+                </p>
+              </div>
+              <span class="badge badge-neutral" id="rep-count-badge">0名</span>
+            </div>
+
+            <div class="master-list" id="rep-master-list"></div>
+
+            <div class="edit-banner hidden" id="rep-edit-banner">
+              <span id="rep-edit-banner-text">営業担当を編集中</span>
+              <button type="button" class="btn btn-sm" id="rep-cancel-edit-btn">キャンセル</button>
+            </div>
+
+            <form class="master-form" id="rep-form">
+              <input type="hidden" id="rep-id" />
+              <div class="field-group">
+                <label class="field-label" for="rep-name"> 氏名<span class="req">*</span> </label>
+                <input type="text" id="rep-name" required placeholder="例：佐藤 健太" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="rep-target">
+                  目標月間売上（円）<span class="req">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="rep-target"
+                  min="0"
+                  step="100000"
+                  required
+                  placeholder="例：3000000"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="rep-submit-btn">
+                  営業担当を追加
+                </button>
+                <button type="button" class="btn btn-sm" id="rep-reset-btn">クリア</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ保存・出力 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                ブラウザ内保存を基本としつつ、PCフォルダ自動保存・CSV出力・JSONバックアップに対応しています。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>ローカルフォルダ自動保存（File System Access API）</h3>
+              <p id="fs-support-text">
+                Chrome / Edge 等の対応ブラウザでは、ローカルフォルダ（OneDrive / Google Drive
+                同期フォルダ含む）を指定して <code>salesforce-daitai-data.json</code>
+                へ自動保存できます。非対応環境では自動的にブラウザ内（localStorage）へ保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="fs-connect-btn">
+                  保存フォルダを選択・連携
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="fs-reconnect-btn">
+                  前回のフォルダへ再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="fs-disconnect-btn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSV出力（Excel対応・UTF-8 BOM付き）</h3>
+              <p>
+                現在の全商談データ（加重売上予測額を含む）を、Excelで文字化けせずに開けるUTF-8
+                BOM付きCSVファイルとしてダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-csv-btn">
+                  商談一覧をCSVダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ・復元</h3>
+              <p>
+                商談・取引先企業マスタ・営業担当マスタを一括でJSON保存し、別ブラウザや別PCへ移行・復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">
+                  JSONバックアップを保存
+                </button>
+                <label class="btn btn-sm file-btn" for="import-json-input">
+                  JSONファイルから復元
+                </label>
+                <input
+                  type="file"
+                  id="import-json-input"
+                  accept="application/json,.json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプル再投入・全データ初期化</h3>
+              <p>
+                体験用サンプルデータ（商談6件・取引先4社・営業3名）の再投入、または全データを0件へ初期化します。実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseed-sample-btn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/salesforce-ai-jisaku-daitai">解説記事：Salesforce代替をAI自作する手順</a>
+          <a href="/app-kaihatsu">AI業務アプリ自作・導入相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          本ツールはブラウザ内完結で動作する無料体験版デモです。入力データは外部サーバーへ送信されず、URLを他者へ共有してもデータは自動同期されません。実務でのご利用・データ管理は自己責任にて行っていただき、無料体験版に対する個別サポートは対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

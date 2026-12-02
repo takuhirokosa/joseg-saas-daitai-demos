@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>コーポレートサイト構成管理＆静的HTML生成ボード｜STUDIO代替・動作体験版</title>
+    <meta
+      name="description"
+      content="STUDIO代替としてコーポレートサイトのページ構成・ナビメニュー・デザインプリセットを一元管理し、そのまま公開できる静的HTMLをブラウザ内で生成・書き出しできる無料体験版アプリです。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">STUDIO代替・無料体験版</span>
+          <h1 class="brand-title">コーポレートサイト構成管理＆静的HTML生成ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewPageBtn">
+            ＋ 新規ページ作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存先：ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="barConnectFolderBtn">
+            📁 フォルダ自動保存を接続
+          </button>
+          <button type="button" class="btn btn-sm" id="barOpenDataTabBtn">データ管理</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません（お使いの端末内にのみ保存されます）。ここで作成したページを実際の自社サイトとして公開するには、書き出した静的HTMLファイルを
+        <strong>Cloudflare Pages・Netlify・自社サーバー等へアップロード</strong
+        >してください（この体験版URLを外部へ共有しても公開サイトにはなりません）。ご利用は自己責任とし、個別サポート対象外です。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="list">
+          📄 ページ一覧・HTML書き出し
+        </button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ ページ作成・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">🎨 サイト設定・デザイン</button>
+        <button type="button" class="tab-btn" data-tab="data">💾 データ管理・保存</button>
+      </nav>
+
+      <!-- Tab 1: List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="サイト構成サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">管理ページ数</div>
+            <div class="kpi-value" id="kpiTotalPages">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">公開準備完了</div>
+            <div class="kpi-value is-primary" id="kpiReadyPages">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">編集中（作成中・下書き）</div>
+            <div class="kpi-value is-warning" id="kpiEditingPages">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">総セクション数</div>
+            <div class="kpi-value" id="kpiTotalSections">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">絞り込み＆デザイン適用</h2>
+              <p class="card-subtitle">
+                適用中のデザインプリセットとナビメニューが、プレビューおよびHTML書き出しに即時反映されます。
+              </p>
+            </div>
+            <div class="active-preset-wrap">
+              <label class="field-label" for="listPresetSelect">適用デザイン</label>
+              <select id="listPresetSelect" class="preset-inline-select"></select>
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filterSearch">キーワード検索</label>
+              <input
+                type="text"
+                id="filterSearch"
+                placeholder="ページ名・スラッグ・見出し・本文で検索"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterType">ページ種別</label>
+              <select id="filterType">
+                <option value="all">すべて</option>
+                <option value="トップ">トップ</option>
+                <option value="サービス紹介">サービス紹介</option>
+                <option value="会社概要">会社概要</option>
+                <option value="採用">採用</option>
+                <option value="お知らせ">お知らせ</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">ステータス</label>
+              <select id="filterStatus">
+                <option value="all">すべて</option>
+                <option value="公開準備完了">公開準備完了</option>
+                <option value="作成中">作成中</option>
+                <option value="下書き">下書き</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <button type="button" class="btn" id="clearFilterBtn">条件をクリア</button>
+            </div>
+          </div>
+
+          <div class="status-chips" id="statusChips" aria-label="ステータス絞り込み"></div>
+        </div>
+
+        <div class="list-summary-row">
+          <span class="list-count-text" id="listCountText">表示中：0件</span>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="exportAllReadyBtn">
+              📦 公開準備完了ページをまとめてHTML出力
+            </button>
+          </div>
+        </div>
+
+        <div class="record-list" id="pageListContainer"></div>
+      </section>
+
+      <!-- Tab 2: Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="formHeading">新規ページ作成</h2>
+              <p class="card-subtitle">
+                見出し・リード文・本文セクション・CTAを入力すると、レスポンシブ対応の静的HTMLを自動生成できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="pageEditBanner">
+            <span id="pageEditBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancelPageEditBtn">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="pageForm" novalidate>
+            <input type="hidden" id="pageIdInput" />
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="pageTitleInput">
+                  ページ名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="pageTitleInput"
+                  placeholder="例：トップページ / サービス紹介"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="pageSlugInput">
+                  スラッグURL<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="pageSlugInput"
+                  placeholder="例：index / services / company"
+                  required
+                />
+                <span class="field-help">
+                  英数字・ハイフン推奨。出力時は「スラッグ.html」になります。
+                </span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="pageTypeInput">
+                  種別<span class="req">*</span>
+                </label>
+                <select id="pageTypeInput" required>
+                  <option value="トップ">トップ</option>
+                  <option value="サービス紹介">サービス紹介</option>
+                  <option value="会社概要">会社概要</option>
+                  <option value="採用">採用</option>
+                  <option value="お知らせ">お知らせ</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="pageStatusInput">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="pageStatusInput" required>
+                  <option value="公開準備完了">公開準備完了</option>
+                  <option value="作成中">作成中</option>
+                  <option value="下書き">下書き</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="pageHeadlineInput">
+                  見出しキャッチ<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="pageHeadlineInput"
+                  placeholder="例：現場のムダをなくす業務自動化を、月額固定費ゼロで。"
+                  required
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="pageLeadInput">リード文</label>
+                <textarea
+                  id="pageLeadInput"
+                  rows="3"
+                  placeholder="ファーストビュー直下に表示する導入文を入力してください。"
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="pageSectionsInput">
+                  本文セクション（改行区切り）
+                </label>
+                <textarea
+                  id="pageSectionsInput"
+                  rows="6"
+                  placeholder="1行ごとに1セクションとして出力されます。「見出し｜本文」形式で書くと見出し付きカードになります。"
+                ></textarea>
+                <span class="field-help">
+                  1行＝1セクション。「小見出し｜説明テキスト」と書くと見出し＋本文に分けてHTML化します。
+                </span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="pageCtaTextInput">CTAボタン文言</label>
+                <input
+                  type="text"
+                  id="pageCtaTextInput"
+                  placeholder="例：無料相談・お見積りを申し込む"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="pageCtaUrlInput">CTAリンク先URL</label>
+                <input
+                  type="text"
+                  id="pageCtaUrlInput"
+                  placeholder="例：/contact.html または https://example.com/contact"
+                />
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="pageSubmitBtn">
+                ページを登録する
+              </button>
+              <button type="button" class="btn" id="pageResetBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">サイト共通基本情報</h2>
+              <p class="card-subtitle">
+                書き出す全ページのヘッダーロゴ・フッターコピーライトに共通適用されます。
+              </p>
+            </div>
+          </div>
+          <form id="siteSettingsForm" class="site-settings-grid">
+            <div class="field-group">
+              <label class="field-label" for="siteNameInput">サイト名・会社名</label>
+              <input
+                type="text"
+                id="siteNameInput"
+                placeholder="例：株式会社蒼穹デジタル"
+                required
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="siteTaglineInput">サイトサブタイトル</label>
+              <input
+                type="text"
+                id="siteTaglineInput"
+                placeholder="例：中小企業のための現場DX・業務自動化パートナー"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="siteCopyrightInput">フッターコピーライト</label>
+              <input
+                type="text"
+                id="siteCopyrightInput"
+                placeholder="例：© 2026 Sokyu Digital Inc."
+              />
+            </div>
+            <div class="field-group site-settings-submit">
+              <button type="submit" class="btn btn-primary">基本情報を保存</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="master-grid">
+          <!-- Nav Menu Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">ナビメニュー管理</h2>
+                <p class="card-subtitle">
+                  ヘッダーに表示するリンクと表示順を管理します（追加・編集・削除）。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="navListContainer"></div>
+
+            <div class="edit-banner hidden" id="navEditBanner">
+              <span id="navEditBannerText">ナビ項目を編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelNavEditBtn">キャンセル</button>
+            </div>
+
+            <form id="navForm" class="master-form" novalidate>
+              <input type="hidden" id="navIdInput" />
+              <div class="field-group">
+                <label class="field-label" for="navLabelInput">
+                  メニュー名<span class="req">*</span>
+                </label>
+                <input type="text" id="navLabelInput" placeholder="例：サービス紹介" required />
+              </div>
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label class="field-label" for="navSlugInput">
+                    リンク先スラッグ<span class="req">*</span>
+                  </label>
+                  <input type="text" id="navSlugInput" placeholder="例：/services.html" required />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="navOrderInput">表示順</label>
+                  <input type="number" id="navOrderInput" value="50" min="1" max="999" />
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="navSubmitBtn">
+                  ＋ メニューを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Design Preset Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">デザインプリセット管理</h2>
+                <p class="card-subtitle">
+                  ブランドカラーとフォント種別を管理します。適用中プリセットがHTML出力に反映されます。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="presetListContainer"></div>
+
+            <div class="edit-banner hidden" id="presetEditBanner">
+              <span id="presetEditBannerText">プリセットを編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelPresetEditBtn">キャンセル</button>
+            </div>
+
+            <form id="presetForm" class="master-form" novalidate>
+              <input type="hidden" id="presetIdInput" />
+              <div class="field-group">
+                <label class="field-label" for="presetNameInput">
+                  プリセット名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="presetNameInput"
+                  placeholder="例：コーポレートティール"
+                  required
+                />
+              </div>
+              <div class="preset-color-row">
+                <div class="field-group">
+                  <label class="field-label" for="presetColorPicker">メイン色</label>
+                  <input type="color" id="presetColorPicker" value="#0f766e" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="presetColorHex">
+                    メイン色HEX<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="presetColorHex"
+                    value="#0f766e"
+                    placeholder="#0f766e"
+                    maxlength="7"
+                    required
+                  />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="presetFontInput">
+                  フォント種別<span class="req">*</span>
+                </label>
+                <select id="presetFontInput" required>
+                  <option value="ゴシック体（モダン）">ゴシック体（モダン）</option>
+                  <option value="明朝体（誠実・信頼）">明朝体（誠実・信頼）</option>
+                  <option value="丸ゴシック（親しみ）">丸ゴシック（親しみ）</option>
+                  <option value="システム標準">システム標準</option>
+                </select>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="presetSubmitBtn">
+                  ＋ プリセットを追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・ローカル保存設定</h2>
+              <p class="card-subtitle">
+                全データはブラウザ内で完結して管理されます。定期的なJSONバックアップを推奨します。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>📁 フォルダ自動保存（File System Access API）</h3>
+              <p id="fsApiDescription">
+                Chrome / Edge 等の対応ブラウザでは、PC上の任意フォルダを選択すると編集内容が
+                <code>studio-daitai-data.json</code>
+                へ自動保存されます。非対応ブラウザでは自動的にブラウザ内保存（localStorage）へフォールバックします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="connectFolderBtn">
+                  保存先フォルダを選択
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm hidden"
+                  id="writeHtmlToFolderBtn"
+                >
+                  フォルダへ全ページHTMLを書き出し
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="disconnectFolderBtn">
+                  フォルダ接続を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>📊 CSVエクスポート（UTF-8 BOM付き）</h3>
+              <p>
+                管理中の全ページ構成をExcelで文字化けせず開ける UTF-8 BOM付きCSV
+                としてダウンロードします。サイト設計書・構成表の提出にもそのまま使えます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>💾 JSONバックアップ＆復元</h3>
+              <p>
+                ページ一覧・ナビメニュー・デザインプリセット・サイト基本情報をまるごとJSONファイルへ保存・復元できます（復元時は現在のデータを上書きします）。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="exportJsonBtn">
+                  JSONバックアップ保存
+                </button>
+                <label class="btn btn-sm file-btn-label" for="importJsonInput">
+                  JSONから復元
+                </label>
+                <input
+                  type="file"
+                  id="importJsonInput"
+                  accept=".json,application/json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>⚠️ サンプル再投入・全データ初期化</h3>
+              <p>
+                サンプルデータの再投入（5ページ・4ナビ・3プリセット）または全データの0件初期化を行います。実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="resetAllDataBtn">
+                  全データを初期化（0件）
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Live Preview Modal -->
+    <div
+      class="modal-backdrop hidden"
+      id="previewModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="previewModalTitle"
+    >
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <h2 class="modal-title" id="previewModalTitle">静的HTMLライブプレビュー</h2>
+            <span class="modal-meta" id="previewModalMeta"></span>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm active-view-btn" id="previewDesktopBtn">
+              PC幅
+            </button>
+            <button type="button" class="btn btn-sm" id="previewMobileBtn">スマホ幅</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="previewCopyHtmlBtn">
+              HTMLコピー
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="previewDownloadHtmlBtn">
+              HTML書き出し
+            </button>
+            <button type="button" class="btn btn-sm" id="closePreviewModalBtn" aria-label="閉じる">
+              ✕ 閉じる
+            </button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div class="preview-frame-shell" id="previewFrameShell">
+            <iframe
+              id="previewIframe"
+              title="生成HTMLプレビュー"
+              sandbox="allow-same-origin"
+            ></iframe>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/studio-ai-jisaku-daitai">← STUDIO代替の解説記事へ戻る</a>
+          <a href="/app-kaihatsu">自作アプリ開発・代替ガイド</a>
+          <a href="/ai-monetize-lab">AIマネタイズ研究所トップ</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本ツールはブラウザ内完結で動作する無料体験版です。入力データ・生成HTMLは外部サーバーへ送信されません。実際のWebサイト公開には、書き出した静的HTMLを
+          Cloudflare Pages / Netlify /
+          自社サーバー等へアップロードする必要があります。本ツールの利用により生じた損害について一切の責任を負いかねます（自己責任・個別サポート対象外）。
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

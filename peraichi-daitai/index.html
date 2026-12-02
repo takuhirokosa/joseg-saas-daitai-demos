@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LP構成管理＆1枚HTML即生成ビルダー｜ペライチ代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ペライチ代替の無料動作体験版。LP構成を管理し、Cloudflare Pages等へそのままアップロードできる1枚完結HTMLをブラウザ内で即生成できます。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">ペライチ代替・無料体験版</span>
+          <h1 class="brand-title">LP構成管理＆1枚HTML即生成ビルダー</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-new">
+            ＋ 新規LPを作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="btn-bar-connect">
+            フォルダ自動保存を接続
+          </button>
+          <button type="button" class="btn btn-sm btn-warning hidden" id="btn-bar-reconnect">
+            フォルダへ再接続
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前のご注意：</strong>
+        本ツールは<strong>ブラウザ内完結</strong>で動作し、入力データの<strong>外部送信は一切ありません</strong>。
+        書き出した1枚HTMLファイルを一般公開するには、Cloudflare
+        Pages・Netlify・レンタルサーバー等へのアップロードが必要です（本体験版URLをそのままお客様へ送っても公開LPとしては表示されません）。ご利用は<strong>自己責任</strong>とし、<strong>個別サポート対象外</strong>となります。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="list">📋 LP一覧・プレビュー</button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ LP作成・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">🎨 テンプレート＆カラー管理</button>
+        <button type="button" class="tab-btn" data-tab="data">💾 保存・書き出し・初期化</button>
+      </nav>
+
+      <!-- Tab 1: LP一覧・プレビュー -->
+      <section id="tab-list" class="tab-panel" data-panel="list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">管理LPページ数</div>
+            <div class="kpi-value is-primary" id="kpi-total">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">公開準備完了</div>
+            <div class="kpi-value is-success" id="kpi-ready">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">下書き</div>
+            <div class="kpi-value is-warning" id="kpi-draft">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">合計セクション数</div>
+            <div class="kpi-value" id="kpi-sections">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">LP検索・絞り込み</h2>
+              <p class="card-subtitle">タイトル・コピー・特徴・FAQから横断検索できます</p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-filter-reset">条件をクリア</button>
+          </div>
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-search">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-search"
+                placeholder="例：整体、創業融資、無料体験、料金..."
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-category">カテゴリ</label>
+              <select id="filter-category">
+                <option value="">すべて</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="">すべて</option>
+                <option value="公開準備完了">公開準備完了</option>
+                <option value="作成中">作成中</option>
+                <option value="下書き">下書き</option>
+              </select>
+            </div>
+          </div>
+          <div class="status-chips" id="status-chips" aria-label="ステータスクイック絞り込み"></div>
+        </div>
+
+        <div id="lp-list-container" class="record-list"></div>
+      </section>
+
+      <!-- Tab 2: LP作成・編集 -->
+      <section id="tab-form" class="tab-panel hidden" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規LPを作成</h2>
+              <p class="card-subtitle">
+                項目を入力して保存すると、そのまま1枚HTMLとしてプレビュー・書き出しできます
+              </p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-form-preview">
+                👁 入力内容でプレビュー
+              </button>
+            </div>
+          </div>
+
+          <div id="lp-edit-banner" class="edit-banner hidden">
+            <span id="lp-edit-banner-text">編集中：</span>
+            <button type="button" class="btn btn-sm" id="btn-lp-edit-cancel">
+              編集をキャンセルして新規作成へ
+            </button>
+          </div>
+
+          <div class="template-helper-box">
+            <div class="field-group">
+              <label class="field-label" for="form-template-select">
+                テンプレートから入力補助（任意）
+              </label>
+              <div class="template-helper-row">
+                <select id="form-template-select">
+                  <option value="">テンプレートを選択...</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-apply-template">
+                  テンプレートを反映
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <form id="lp-form" novalidate>
+            <input type="hidden" id="lp-id" />
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="lp-title">
+                  LPタイトル<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="lp-title"
+                  required
+                  placeholder="例：初回限定50%OFF｜肩こり・姿勢改善 整体院LP"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="lp-category">
+                  カテゴリ<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="lp-category"
+                  list="category-suggestions"
+                  required
+                  placeholder="例：店舗・サロン、士業・BtoB、教室・スクール"
+                />
+                <datalist id="category-suggestions"></datalist>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="lp-status">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="lp-status" required>
+                  <option value="公開準備完了">公開準備完了</option>
+                  <option value="作成中">作成中</option>
+                  <option value="下書き">下書き</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="lp-catchcopy">
+                  キャッチコピー<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="lp-catchcopy"
+                  required
+                  placeholder="例：つらい肩こり・猫背を、国家資格者の60分施術で根本ケア。"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="lp-subcopy">サブコピー</label>
+                <textarea
+                  id="lp-subcopy"
+                  rows="2"
+                  placeholder="例：駅徒歩3分・土日祝営業。初回カウンセリングと姿勢分析付きで安心してご相談いただけます。"
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="lp-cta-text">CTAボタン文言</label>
+                <input type="text" id="lp-cta-text" placeholder="例：初回限定クーポンで予約する" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="lp-cta-url">CTAリンクURL</label>
+                <input
+                  type="url"
+                  id="lp-cta-url"
+                  placeholder="https://example.com/reserve または mailto: / tel:"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="lp-features">
+                  特徴3つ（改行区切り／「タイトル｜説明」形式も可）
+                </label>
+                <textarea
+                  id="lp-features"
+                  rows="4"
+                  placeholder="国家資格者が一貫対応｜毎回担当が変わらず、体の変化を継続的にサポートします。&#10;丁寧な姿勢分析｜施術前後の変化を写真でわかりやすく解説します。&#10;完全予約制で待ち時間ゼロ｜お仕事帰りや週末も通いやすい個室空間です。"
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="lp-pricing">料金・プラン案内</label>
+                <textarea
+                  id="lp-pricing"
+                  rows="3"
+                  placeholder="例：初回限定 姿勢改善コース（60分）：3,980円（税込）&#10;通常施術（60分）：7,700円（税込）&#10;お得な5回回数券：33,000円（税込）"
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="lp-faq">
+                  よくある質問（1行ごとに「質問｜回答」またはQ/A形式）
+                </label>
+                <textarea
+                  id="lp-faq"
+                  rows="4"
+                  placeholder="着替えは必要ですか？｜無料のお着替えをご用意していますので、普段着のままお越しいただけます。&#10;クレジットカードは使えますか？｜各種クレジットカード・PayPayに対応しております。"
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="lp-color-preset">
+                  ブランドカラープリセットから選択
+                </label>
+                <select id="lp-color-preset">
+                  <option value="">カスタム色を使用</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="lp-theme-color"
+                  >テーマ色（メイン／アクセント）</label
+                >
+                <div class="color-pair-inputs">
+                  <div class="color-input-box">
+                    <span class="color-mini-label">メイン</span>
+                    <input type="color" id="lp-theme-color" value="#0f766e" />
+                    <input
+                      type="text"
+                      id="lp-theme-color-hex"
+                      value="#0f766e"
+                      maxlength="7"
+                      aria-label="メイン色HEX"
+                    />
+                  </div>
+                  <div class="color-input-box">
+                    <span class="color-mini-label">アクセント</span>
+                    <input type="color" id="lp-accent-color" value="#0369a1" />
+                    <input
+                      type="text"
+                      id="lp-accent-color-hex"
+                      value="#0369a1"
+                      maxlength="7"
+                      aria-label="アクセント色HEX"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-lp-submit">LPを保存する</button>
+              <button type="button" class="btn" id="btn-lp-reset">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: テンプレート＆カラー管理 -->
+      <section id="tab-master" class="tab-panel hidden" data-panel="master">
+        <div class="master-grid">
+          <!-- LPテンプレート管理 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">LPテンプレート管理</h2>
+                <p class="card-subtitle">
+                  業種ごとの定番コピーやCTAを登録し、作成画面からワンクリック反映できます
+                </p>
+              </div>
+            </div>
+
+            <div id="template-list" class="master-list"></div>
+
+            <div id="template-edit-banner" class="edit-banner hidden">
+              <span id="template-edit-banner-text">テンプレート編集中</span>
+              <button type="button" class="btn btn-sm" id="btn-template-cancel">キャンセル</button>
+            </div>
+
+            <form id="template-form" class="master-form" novalidate>
+              <input type="hidden" id="template-id" />
+              <div class="field-group">
+                <label class="field-label" for="template-name">
+                  テンプレート名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="template-name"
+                  required
+                  placeholder="例：店舗・サロン集客LP"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="template-category">
+                  用途カテゴリ<span class="req">*</span>
+                </label>
+                <input type="text" id="template-category" required placeholder="例：店舗・サロン" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="template-catchcopy">
+                  デフォルトキャッチコピー<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="template-catchcopy"
+                  required
+                  placeholder="例：初回限定キャンペーン実施中！地域の皆さまに選ばれる専門店"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="template-cta">
+                  デフォルトCTA<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="template-cta"
+                  required
+                  placeholder="例：初回限定クーポンで予約する"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-template-submit">
+                  テンプレートを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- ブランドカラープリセット管理 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">ブランドカラープリセット管理</h2>
+                <p class="card-subtitle">
+                  自社やクライアントの配色セットを保存し、LP作成時にすぐ切り替えられます
+                </p>
+              </div>
+            </div>
+
+            <div id="color-list" class="master-list"></div>
+
+            <div id="color-edit-banner" class="edit-banner hidden">
+              <span id="color-edit-banner-text">カラープリセット編集中</span>
+              <button type="button" class="btn btn-sm" id="btn-color-cancel">キャンセル</button>
+            </div>
+
+            <form id="color-form" class="master-form" novalidate>
+              <input type="hidden" id="color-id" />
+              <div class="field-group">
+                <label class="field-label" for="color-name">
+                  プリセット名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="color-name"
+                  required
+                  placeholder="例：信頼ティール（医療・士業向け）"
+                />
+              </div>
+              <div class="master-color-grid">
+                <div class="field-group">
+                  <label class="field-label" for="color-main-hex">
+                    メイン色HEX<span class="req">*</span>
+                  </label>
+                  <div class="color-input-box">
+                    <input type="color" id="color-main-picker" value="#0f766e" />
+                    <input
+                      type="text"
+                      id="color-main-hex"
+                      required
+                      value="#0f766e"
+                      maxlength="7"
+                      placeholder="#0f766e"
+                    />
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="color-accent-hex">
+                    アクセント色HEX<span class="req">*</span>
+                  </label>
+                  <div class="color-input-box">
+                    <input type="color" id="color-accent-picker" value="#0369a1" />
+                    <input
+                      type="text"
+                      id="color-accent-hex"
+                      required
+                      value="#0369a1"
+                      maxlength="7"
+                      placeholder="#0369a1"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-color-submit">
+                  カラープリセットを追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: 保存・書き出し・初期化 -->
+      <section id="tab-data" class="tab-panel hidden" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>📁 フォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge等の対応ブラウザでは、PC上の指定フォルダへ
+              <code>peraichi-daitai-data.json</code>
+              を自動保存できます。非対応ブラウザではブラウザ内（localStorage）に自動保存されます。
+            </p>
+            <div class="storage-detail" id="data-storage-detail"></div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-data-connect">
+                保存フォルダを選択して接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btn-data-disconnect">
+                フォルダ接続を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>📊 CSV書き出し（UTF-8 BOM付き）</h3>
+            <p>
+              管理中の全LPデータをExcelで文字化けせずに開けるUTF-8（BOM付き）CSVとして書き出します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">
+                LP一覧をCSVダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>🔄 JSONバックアップ＆復元</h3>
+            <p>
+              LP一覧・テンプレート・カラープリセットの全データを1つのJSONファイルで保存・復元できます。別PCへの移行にも使えます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">
+                JSONバックアップ保存
+              </button>
+              <label class="btn btn-sm file-upload-label" for="input-import-json">
+                JSONファイルから復元
+                <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>⚠️ サンプル再投入・全データ初期化</h3>
+            <p>
+              動作検証用のサンプルデータ（4件のLP・3件のテンプレート・3件のカラープリセット）へ戻すか、すべてのデータを0件に初期化します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="btn-reseed-sample">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all">
+                全データを0件に初期化
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Live HTML Preview Modal -->
+    <div
+      id="preview-modal"
+      class="modal-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="preview-modal-title"
+    >
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <h2 class="modal-title" id="preview-modal-title">LPプレビュー</h2>
+            <span class="modal-subtitle" id="preview-modal-subtitle">
+              そのままCloudflare Pages等へ公開できる1枚HTML
+            </span>
+          </div>
+          <div class="modal-controls">
+            <div class="viewport-toggle" role="group" aria-label="表示幅切替">
+              <button type="button" class="btn btn-sm active" id="btn-preview-desktop">PC幅</button>
+              <button type="button" class="btn btn-sm" id="btn-preview-mobile">スマホ幅</button>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-preview-download">
+              ⬇ HTML書き出し
+            </button>
+            <button type="button" class="btn btn-sm" id="btn-preview-close" aria-label="閉じる">
+              ✕ 閉じる
+            </button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div class="preview-stage" id="preview-stage">
+            <iframe
+              id="preview-iframe"
+              title="生成LPライブプレビュー"
+              sandbox="allow-same-origin"
+            ></iframe>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <nav class="footer-links" aria-label="関連ページリンク">
+          <a href="/peraichi-ai-jisaku-daitai">📖 ペライチ代替の解説記事を読む</a>
+          <a href="/app-kaihatsu">🛠 無料アプリ開発・体験版一覧</a>
+          <a href="/ai-monetize-lab">🚀 AIマネタイズLab</a>
+        </nav>
+        <p class="footer-disclaimer">
+          ※本アプリはブラウザ内完結の無料体験版です。入力内容は端末内（localStorageまたは指定ローカルフォルダ）のみに保存され、外部サーバーへの送信は行われません。書き出した1枚HTMLファイルをWeb公開するには、Cloudflare
+          Pages・Netlify・レンタルサーバー等へご自身でアップロードしてください。本ツールの利用により生じた損害等については自己責任とし、個別サポート対象外となります。
+        </p>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>イベント・教室予約＆受付台帳｜RESERVA代替デモ（広告なし・件数上限なし）</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header no-print">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">予約件数上限なし・広告なし</span>
+          <h1 class="brand-title" id="header-org-name">ひだまりカルチャー＆セミナー受付台帳</h1>
+        </div>
+        <div class="header-kpi" id="header-kpi" aria-label="全体の集計"></div>
+      </div>
+      <nav class="main-tabs" id="main-tabs" aria-label="メインメニュー">
+        <button type="button" class="tab-btn active" data-tab="apply">📝 講座・イベント申込</button>
+        <button type="button" class="tab-btn" data-tab="events">📅 開催枠・定員管理</button>
+        <button type="button" class="tab-btn" data-tab="attendees">🙋 参加者受付・出欠台帳</button>
+        <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+      </nav>
+    </header>
+
+    <div
+      id="storage-bar"
+      class="storage-bar no-print"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <div class="notice-banner no-print" role="note">
+        <strong>ご利用上の注意（ローカル動作版）：</strong>
+        入力データはお使いのブラウザ内（または「⚙️
+        データ管理」で連携したPC内フォルダ）だけに保存され、外部サーバーへは一切送信されません。<strong>このURLをお客様へ送っても主催者側には申込が届かない</strong>ため、電話・LINE・メール・窓口での代理入力や当日受付台帳としてご活用ください。
+      </div>
+
+      <section id="tab-apply" class="tab-panel"></section>
+      <section id="tab-events" class="tab-panel hidden"></section>
+      <section id="tab-attendees" class="tab-panel hidden"></section>
+      <section id="tab-data" class="tab-panel hidden"></section>
+    </main>
+
+    <footer class="app-footer no-print">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/reserva-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリは無料体験・社内／教室内での受付台帳として公開している参考アプリです。入力されたデータはご利用のブラウザ内、またはお客様が選択したパソコン内のフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。ブラウザ履歴の削除等による消失を防ぐため、PCフォルダ自動保存または定期的なJSONバックアップをご利用ください。外部のお客様から24時間同時にネット申込を受け付ける本番運用には、別途クラウドデータベースの接続が必要です。本アプリの利用により生じたデータ消失・予約トラブル・損害等について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポートには対応しておりません。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden no-print" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

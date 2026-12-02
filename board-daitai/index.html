@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案件別見積・請求予定＆入金消込ステータス台帳｜board代替・動作体験版</title>
+    <meta
+      name="description"
+      content="中小受託・制作会社向けのboard代替デモアプリ。案件別の見積金額・消費税10%・外注原価・粗利・請求予定日・入金消込ステータスをブラウザ内完結で管理できます。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">board代替・無料体験版</span>
+          <h1 class="brand-title">案件別見積・請求予定＆入金消込ステータス台帳</h1>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+          ＋ 新規案件を登録
+        </button>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="bar-pick-folder-btn">
+            保存先フォルダを選択
+          </button>
+          <button type="button" class="btn btn-warning btn-sm hidden" id="bar-reconnect-btn">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="bar-disconnect-btn">
+            フォルダ連携解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本アプリは<strong>ブラウザ内完結・外部送信なし</strong>で動作します（データはお使いの端末のブラウザまたは選択したローカルフォルダのみに保存されます）。このURLを取引先へ共有してもデータは届きません。インボイス制度対応の最終帳票発行や会計仕訳は、必ず税理士またはお使いの会計ソフトと連携してご確認ください。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="メイン機能タブ">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+        >
+          1. 案件・請求一覧
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="form">
+          2. 案件登録・編集
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="master">
+          3. 取引先・品目マスタ
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="data">
+          4. データ管理・出力
+        </button>
+      </nav>
+
+      <!-- Tab 1: 案件・請求一覧 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="集計サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総案件数</div>
+            <div class="kpi-value" id="kpi-total-count">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">請求予定合計（税込）</div>
+            <div class="kpi-value is-primary" id="kpi-total-billed">¥0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">入金済合計（税込）</div>
+            <div class="kpi-value is-success" id="kpi-total-paid">¥0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未入金 / 期限超過</div>
+            <div class="kpi-value is-warning" id="kpi-unpaid-overdue">0件（超過0件）</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">絞り込み・検索</h2>
+              <p class="card-subtitle">
+                案件名・取引先・ステータス・入金状況で一覧を即時フィルタリングできます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="filter-reset-btn">
+              絞り込みをリセット
+            </button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-keyword">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-keyword"
+                placeholder="案件名・取引先・担当者・備考で検索"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-status">請求ステータス</label>
+              <select id="filter-status">
+                <option value="">すべて</option>
+                <option value="見積中">見積中</option>
+                <option value="受注・請求前">受注・請求前</option>
+                <option value="請求済">請求済</option>
+                <option value="入金済">入金済</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-client">取引先</label>
+              <select id="filter-client">
+                <option value="">すべての取引先</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-payment">入金・期限</label>
+              <select id="filter-payment">
+                <option value="">すべて</option>
+                <option value="unpaid">未入金のみ</option>
+                <option value="overdue">期限超過のみ</option>
+              </select>
+            </div>
+          </div>
+
+          <div
+            class="status-chips"
+            id="status-chips"
+            aria-label="ステータス別クイック絞り込み"
+          ></div>
+        </div>
+
+        <div class="list-summary-row">
+          <span class="list-count-text" id="list-count-text">0件を表示中</span>
+          <span class="list-profit-text" id="list-profit-text">表示中の粗利合計（税抜）：¥0</span>
+        </div>
+
+        <div class="record-list" id="record-list"></div>
+      </section>
+
+      <!-- Tab 2: 案件登録・編集 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規案件を登録</h2>
+              <p class="card-subtitle">
+                見積金額（税抜）と外注原価（税抜）を入力すると、消費税10%・税込合計・粗利を自動計算します。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="project-edit-banner">
+            <span id="project-edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="project-cancel-edit-btn">
+              編集をやめて新規登録に戻る
+            </button>
+          </div>
+
+          <div class="item-helper-box">
+            <div class="field-group">
+              <label class="field-label" for="form-item-preset">
+                定番品目マスタから見積金額へ反映（任意）
+              </label>
+              <div class="item-helper-row">
+                <select id="form-item-preset">
+                  <option value="">品目を選択してください</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" id="apply-item-replace-btn">
+                  金額をセット
+                </button>
+                <button type="button" class="btn btn-sm" id="apply-item-add-btn">金額に加算</button>
+              </div>
+            </div>
+          </div>
+
+          <form id="project-form" novalidate>
+            <input type="hidden" id="project-id" />
+
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="project-name">
+                  案件名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="project-name"
+                  required
+                  placeholder="例：コーポレートサイト全面リニューアル"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="project-client">
+                  取引先名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="project-client"
+                  list="client-datalist"
+                  required
+                  placeholder="取引先マスタから選択または直接入力"
+                />
+                <datalist id="client-datalist"></datalist>
+                <span class="field-hint" id="project-client-hint"></span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="project-owner">
+                  担当者<span class="req">*</span>
+                </label>
+                <input type="text" id="project-owner" required placeholder="例：山田 太郎" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="project-estimate">
+                  見積金額（税抜・円）<span class="req">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="project-estimate"
+                  min="0"
+                  step="1000"
+                  required
+                  placeholder="例：650000"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="project-outsource"> 外注原価（税抜・円） </label>
+                <input
+                  type="number"
+                  id="project-outsource"
+                  min="0"
+                  step="1000"
+                  value="0"
+                  placeholder="例：200000"
+                />
+              </div>
+
+              <div class="calc-summary form-full" aria-live="polite">
+                <div class="calc-item">
+                  <span class="calc-label">消費税（10%）</span>
+                  <strong class="calc-value" id="calc-tax">¥0</strong>
+                </div>
+                <div class="calc-item">
+                  <span class="calc-label">請求予定金額（税込）</span>
+                  <strong class="calc-value is-primary" id="calc-total">¥0</strong>
+                </div>
+                <div class="calc-item">
+                  <span class="calc-label">粗利（税抜）</span>
+                  <strong class="calc-value" id="calc-profit">¥0</strong>
+                </div>
+                <div class="calc-item">
+                  <span class="calc-label">粗利率</span>
+                  <strong class="calc-value" id="calc-margin">0.0%</strong>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="project-status">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="project-status" required>
+                  <option value="見積中">見積中</option>
+                  <option value="受注・請求前">受注・請求前</option>
+                  <option value="請求済">請求済</option>
+                  <option value="入金済">入金済</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="project-billing-date">
+                  請求予定日<span class="req">*</span>
+                </label>
+                <input type="date" id="project-billing-date" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="project-payment-date">
+                  入金予定日<span class="req">*</span>
+                </label>
+                <input type="date" id="project-payment-date" required />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="project-memo">備考</label>
+                <textarea
+                  id="project-memo"
+                  placeholder="請求書送付先・検収条件・入金確認メモなどを記入"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="project-submit-btn">
+                案件を登録する
+              </button>
+              <button type="button" class="btn" id="project-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: マスタ管理 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <!-- 取引先マスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">取引先マスタ</h2>
+                <p class="card-subtitle">
+                  会社名・締日・支払サイト・担当窓口を登録すると案件入力や絞り込みに即時反映されます。
+                </p>
+              </div>
+              <span class="badge badge-neutral" id="client-count-badge">0社</span>
+            </div>
+
+            <div class="master-list" id="client-master-list"></div>
+
+            <form class="master-form" id="client-form" novalidate>
+              <input type="hidden" id="client-id" />
+              <div class="edit-banner hidden" id="client-edit-banner">
+                <span id="client-edit-banner-text">取引先を編集中</span>
+                <button type="button" class="btn btn-sm" id="client-cancel-edit-btn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="client-name">
+                  会社名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="client-name"
+                  required
+                  placeholder="例：株式会社ミライワークス"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="client-terms">
+                  締日・支払サイト<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="client-terms"
+                  required
+                  placeholder="例：月末締め・翌月末払い"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="client-contact">担当窓口</label>
+                <input type="text" id="client-contact" placeholder="例：マーケティング部 佐藤様" />
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="client-submit-btn">
+                  取引先を追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 定番品目マスタ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">定番品目マスタ</h2>
+                <p class="card-subtitle">
+                  よく使う見積品目と標準単価（税抜）を登録しておくと、案件フォームへワンクリック反映できます。
+                </p>
+              </div>
+              <span class="badge badge-neutral" id="item-count-badge">0品目</span>
+            </div>
+
+            <div class="master-list" id="item-master-list"></div>
+
+            <form class="master-form" id="item-form" novalidate>
+              <input type="hidden" id="item-id" />
+              <div class="edit-banner hidden" id="item-edit-banner">
+                <span id="item-edit-banner-text">品目を編集中</span>
+                <button type="button" class="btn btn-sm" id="item-cancel-edit-btn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="item-name">
+                  品目名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="item-name"
+                  required
+                  placeholder="例：コーポレートサイト制作（一式）"
+                />
+              </div>
+
+              <div class="master-form-row-even">
+                <div class="field-group">
+                  <label class="field-label" for="item-price">
+                    標準単価（税抜・円）<span class="req">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    id="item-price"
+                    min="0"
+                    step="1000"
+                    required
+                    placeholder="例：650000"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="item-unit">
+                    単位<span class="req">*</span>
+                  </label>
+                  <input type="text" id="item-unit" required placeholder="例：式 / 人月" />
+                </div>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="item-submit-btn">
+                  品目を追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理・出力 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・バックアップ</h2>
+              <p class="card-subtitle">
+                データはすべてお使いの端末内で処理され、外部サーバーへ送信されることはありません。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>ローカルフォルダ自動保存（File System Access API）</h3>
+              <p id="data-fs-status">
+                Chrome / Edge 等の対応ブラウザでは、指定したローカルフォルダ内の JSON
+                ファイルへ自動保存できます。非対応ブラウザでは自動的にブラウザ内保存（localStorage）へフォールバックします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="data-pick-folder-btn">
+                  保存先フォルダを選択
+                </button>
+                <button type="button" class="btn btn-sm" id="data-save-folder-btn">
+                  今すぐフォルダへ保存
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="data-disconnect-folder-btn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSVエクスポート（UTF-8 BOM付）</h3>
+              <p>
+                全案件の見積金額・消費税10%・税込合計・外注原価・粗利・請求予定日・入金予定日を、Excelで文字化けせずに開ける
+                UTF-8 BOM付 CSV で出力します。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-csv-btn">
+                  案件一覧をCSV出力
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ・復元</h3>
+              <p>
+                案件データ・取引先マスタ・定番品目マスタをまとめて JSON
+                ファイルへ保存・復元できます。PC移行や定期バックアップにご活用ください。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-sm" id="export-json-btn">
+                  JSONバックアップを保存
+                </button>
+                <label class="btn btn-sm file-btn-label" for="import-json-input">
+                  JSONから復元
+                </label>
+                <input
+                  type="file"
+                  id="import-json-input"
+                  accept=".json,application/json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプル再投入・全データ初期化</h3>
+              <p>
+                動作検証用にサンプルデータ（6案件・4取引先・3品目）を再投入するか、すべてのデータを0件に初期化します。実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseed-sample-btn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">
+                  全データを0件にリセット
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/board-ai-jisaku-daitai">board自作代替ガイド記事を見る</a>
+          <a href="/app-kaihatsu">業務アプリ自作・内製化ガイド</a>
+          <a href="/ai-monetize-lab">AIマネタイズ・業務効率化ラボ</a>
+        </div>
+        <p class="footer-disclaimer">
+          【免責・注意事項】本アプリはブラウザ内完結で動作し、入力データの外部送信は一切行いません。インボイス制度対応の最終帳票（適格請求書等）の発行や会計仕訳・税務申告については、必ず税理士またはお使いの会計ソフトと連携してご確認ください。本体験版のご利用は自己責任とし、個別サポートの対象外となります。
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

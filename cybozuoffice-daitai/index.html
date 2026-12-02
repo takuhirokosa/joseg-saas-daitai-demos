@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>社内掲示板・予定共有＆簡易ワークフローポータル｜サイボウズ Office代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ブラウザ内完結で動く社内掲示板・予定共有・簡易稟議ワークフローの無料動作体験版。メンバー・施設マスタ管理、CSV出力、JSONバックアップ、フォルダ自動保存に対応。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">サイボウズ Office代替・無料体験版</span>
+          <h1 class="brand-title">社内掲示板・予定共有＆簡易ワークフローポータル</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-new">
+            ＋ 新規投稿・申請
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先: ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="btn-bar-connect">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="btn-bar-reconnect">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-bar-data">データ管理</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データの<strong>外部送信は一切ありません</strong>。
+        このページの<strong>URLを共有しても他メンバーへ自動同期されません</strong>（チーム共有時は「データ保存・バックアップ」からJSON受け渡し、または共有フォルダ保存をご利用ください）。
+        動作体験版のため<strong>自己責任</strong>でのご利用となり、<strong>個別サポート対象外</strong>です。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. ポータル一覧（掲示板・予定・稟議）
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. 新規登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. マスタ管理（メンバー・施設）
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ保存・バックアップ
+        </button>
+      </nav>
+
+      <!-- Tab 1: List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="ポータル集計">
+          <div class="kpi-card">
+            <div class="kpi-label">総投稿・予定数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">社内掲示板</div>
+            <div class="kpi-value is-primary" id="kpi-bulletin">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">承認待ち稟議</div>
+            <div class="kpi-value is-warning" id="kpi-pending">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">今週の予定</div>
+            <div class="kpi-value is-accent" id="kpi-week-schedule">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">絞り込み・検索</h2>
+              <p class="card-subtitle">掲示板・予定・簡易稟議を横断検索できます</p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-reset-filters">条件をクリア</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-keyword">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-keyword"
+                placeholder="タイトル・担当者・本文・施設名で検索"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-type">種別</label>
+              <select id="filter-type">
+                <option value="all">すべての種別</option>
+                <option value="bulletin">社内掲示板</option>
+                <option value="schedule">スケジュール予定</option>
+                <option value="approval">簡易稟議・申請</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="all">すべてのステータス</option>
+                <option value="published">公開中</option>
+                <option value="pending">承認待ち</option>
+                <option value="approved">承認済</option>
+                <option value="done">完了</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="type-chips" aria-label="種別クイック切替">
+            <button type="button" class="chip-btn active" data-chip-type="all">すべて</button>
+            <button type="button" class="chip-btn" data-chip-type="bulletin">
+              <span class="chip-dot dot-bulletin"></span>社内掲示板
+            </button>
+            <button type="button" class="chip-btn" data-chip-type="schedule">
+              <span class="chip-dot dot-schedule"></span>スケジュール予定
+            </button>
+            <button type="button" class="chip-btn" data-chip-type="approval">
+              <span class="chip-dot dot-approval"></span>簡易稟議・申請
+            </button>
+          </div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="list-count-text">0件を表示中</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-list-new">
+            ＋ 新規登録する
+          </button>
+        </div>
+
+        <div class="record-list" id="record-list"></div>
+      </section>
+
+      <!-- Tab 2: Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規投稿・予定・稟議の登録</h2>
+              <p class="card-subtitle">
+                社内掲示板のお知らせ、スケジュール予定、簡易稟議を登録・編集できます
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="form-edit-banner">
+            <span id="form-edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="btn-cancel-edit">
+              編集をキャンセルして新規作成へ
+            </button>
+          </div>
+
+          <form id="portal-form" novalidate>
+            <input type="hidden" id="item-id" />
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="item-type"> 種別<span class="req">*</span> </label>
+                <select id="item-type" required>
+                  <option value="bulletin">社内掲示板</option>
+                  <option value="schedule">スケジュール予定</option>
+                  <option value="approval">簡易稟議</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="item-status">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="item-status" required>
+                  <option value="published">公開中</option>
+                  <option value="pending">承認待ち</option>
+                  <option value="approved">承認済</option>
+                  <option value="done">完了</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="item-title">
+                  タイトル<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="item-title"
+                  placeholder="例：【全社連絡】来週の朝礼時間変更について"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="item-author">
+                  作成・担当者<span class="req">*</span>
+                </label>
+                <select id="item-author" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="item-date">
+                  対象日 / 期限<span class="req">*</span>
+                </label>
+                <input type="date" id="item-date" required />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="item-facility"> 関連施設・備品（任意） </label>
+                <select id="item-facility"></select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="item-body">本文・詳細</label>
+                <textarea
+                  id="item-body"
+                  rows="5"
+                  placeholder="連絡事項の詳細、訪問先・時間、稟議の金額・背景などを入力してください"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-submit-item">
+                この内容で登録する
+              </button>
+              <button type="button" class="btn" id="btn-reset-form">入力をリセット</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <!-- Member Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">メンバーマスタ</h2>
+                <p class="card-subtitle">作成・担当者の選択肢を管理します</p>
+              </div>
+              <span class="badge badge-neutral" id="member-count-badge">0名</span>
+            </div>
+
+            <div class="master-list" id="member-list"></div>
+
+            <form class="master-form" id="member-form" novalidate>
+              <input type="hidden" id="member-edit-id" />
+              <div class="edit-banner hidden" id="member-edit-banner">
+                <span id="member-edit-banner-text">メンバー編集中</span>
+                <button type="button" class="btn btn-sm" id="btn-member-cancel">キャンセル</button>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="member-name">
+                  氏名<span class="req">*</span>
+                </label>
+                <input type="text" id="member-name" placeholder="例：山田 太郎" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="member-dept">
+                  部署・役職<span class="req">*</span>
+                </label>
+                <input type="text" id="member-dept" placeholder="例：総務部・主任" required />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-member-submit">
+                  メンバーを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Facility Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">施設・備品マスタ</h2>
+                <p class="card-subtitle">会議室・社用車・貸出備品などを管理します</p>
+              </div>
+              <span class="badge badge-neutral" id="facility-count-badge">0件</span>
+            </div>
+
+            <div class="master-list" id="facility-list"></div>
+
+            <form class="master-form" id="facility-form" novalidate>
+              <input type="hidden" id="facility-edit-id" />
+              <div class="edit-banner hidden" id="facility-edit-banner">
+                <span id="facility-edit-banner-text">施設・備品編集中</span>
+                <button type="button" class="btn btn-sm" id="btn-facility-cancel">
+                  キャンセル
+                </button>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="facility-name">
+                  名称<span class="req">*</span>
+                </label>
+                <input type="text" id="facility-name" placeholder="例：第2会議室（4名）" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="facility-note">用途・備考</label>
+                <input
+                  type="text"
+                  id="facility-note"
+                  placeholder="例：Web会議用モニター・カメラ設置"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-facility-submit">
+                  施設・備品を追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>フォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge
+              等の対応ブラウザでは、PC内の任意フォルダ（OneDrive・Googleドライブ同期フォルダ含む）を指定し、
+              変更のたびに
+              <code>cybozuoffice-portal-data.json</code>
+              へ自動保存できます。非対応ブラウザでは自動的にブラウザ内（localStorage）へ保存されます。
+            </p>
+            <div class="storage-detail" id="data-fs-status">
+              現在の保存先: ブラウザ内保存（localStorage）
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-fs-connect">
+                保存フォルダを選択
+              </button>
+              <button type="button" class="btn btn-warning btn-sm hidden" id="btn-fs-reconnect">
+                前回のフォルダへ再接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btn-fs-disconnect">
+                フォルダ連携を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>CSVエクスポート（UTF-8 BOM付）</h3>
+            <p>
+              ポータル一覧（掲示板・予定・稟議）を、Excelで文字化けせずに開ける
+              UTF-8（BOM付）CSV形式で書き出します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">
+                CSVをダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>JSONバックアップ＆復元</h3>
+            <p>
+              投稿・予定・稟議とメンバー・施設マスタをまるごとJSONファイルで保存・復元できます。別端末への引き継ぎにも使えます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">
+                JSONバックアップを保存
+              </button>
+              <label class="btn btn-sm file-btn" for="input-import-json">
+                JSONファイルから復元
+              </label>
+              <input
+                type="file"
+                id="input-import-json"
+                accept="application/json,.json"
+                class="hidden"
+              />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>サンプル再投入・全データ初期化</h3>
+            <p>
+              動作検証用に初期サンプルデータ（投稿・予定・稟議6件、メンバー4名、施設3件）を再投入したり、全データを0件にリセットできます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="btn-reseed-sample">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all">
+                全データを初期化（0件）
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/cybozuoffice-ai-jisaku-daitai">解説記事へ戻る（サイボウズ Office代替）</a>
+          <a href="/app-kaihatsu">無料AIアプリ・ツール一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作する無料動作体験版です。入力データの外部送信は行いません。
+          URL共有による自動同期には対応していないため、複数人でのデータ共有時はJSONバックアップや共有フォルダ自動保存をご活用ください。
+          ご利用は自己責任となり、個別サポートおよび動作保証の対象外です。
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

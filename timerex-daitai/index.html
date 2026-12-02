@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>チーム日程調整＆会議室・空き枠管理ボード｜TimeRex代替・動作体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">TimeRex代替・無料体験版</span>
+          <h1 class="brand-title">チーム日程調整＆会議室・空き枠管理ボード</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="headerNewBtn" class="btn btn-primary btn-sm">
+            ＋ 新規予定を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="storageBar" class="storage-bar">
+      <div class="storage-bar-inner">
+        <span id="storageStatusText" class="storage-status-text">
+          保存先：ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" id="barReconnectBtn" class="btn btn-warning btn-sm hidden">
+            フォルダへ再接続
+          </button>
+          <button type="button" id="barConnectBtn" class="btn btn-secondary btn-sm">
+            保存フォルダを選ぶ
+          </button>
+          <button type="button" id="barDisconnectBtn" class="btn btn-sm hidden">
+            フォルダ連携を解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意（ブラウザ内完結デモ）：</strong>
+        本アプリのデータはすべてお使いのブラウザ内（または選択したローカルフォルダ）にのみ保存され、外部サーバーへの送信は一切行いません。また、<strong>このURLを取引先や同僚へ共有しても予定は自動同期されません</strong>。チーム内での引き継ぎや別PCへの移行には「データ保存・管理」タブのJSONバックアップまたはローカルフォルダ自動保存をご利用ください。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインメニュー">
+        <button type="button" class="tab-btn active" data-tab="list">
+          予約・日程一覧 <span id="tabListCount" class="tab-count">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="form">予定の新規登録・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">
+          カレンダー種別・担当者/会議室マスタ
+        </button>
+        <button type="button" class="tab-btn" data-tab="data">データ保存・管理</button>
+      </nav>
+
+      <!-- Tab 1: List -->
+      <section id="panel-list" class="tab-panel" data-panel="list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">総予定数</div>
+            <div id="kpiTotal" class="kpi-value">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">確定</div>
+            <div id="kpiConfirmed" class="kpi-value is-primary">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">調整中</div>
+            <div id="kpiPending" class="kpi-value is-warning">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">会議室利用数</div>
+            <div id="kpiRoomUsage" class="kpi-value is-accent">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">予定の検索・絞り込み</h2>
+              <p class="card-subtitle">
+                ステータス・担当者・会議室/オンライン種別で予定をすぐに絞り込めます
+              </p>
+            </div>
+            <button type="button" id="resetFiltersBtn" class="btn btn-sm">絞り込みを解除</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="searchInput">キーワード検索</label>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="件名・相手名・会社名・メール・メモ"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="statusFilter">ステータス</label>
+              <select id="statusFilter">
+                <option value="">すべて</option>
+                <option value="確定">確定</option>
+                <option value="調整中">調整中</option>
+                <option value="キャンセル">キャンセル</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="memberFilter">担当者</label>
+              <select id="memberFilter">
+                <option value="">すべて</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="roomFilter">会議室・オンライン</label>
+              <select id="roomFilter">
+                <option value="">すべて</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="statusChips" class="status-chips" aria-label="ステータスクイック切替">
+            <button type="button" class="chip-btn active" data-status="">すべて</button>
+            <button type="button" class="chip-btn" data-status="確定">
+              <span class="chip-dot dot-confirmed"></span>確定
+            </button>
+            <button type="button" class="chip-btn" data-status="調整中">
+              <span class="chip-dot dot-pending"></span>調整中
+            </button>
+            <button type="button" class="chip-btn" data-status="キャンセル">
+              <span class="chip-dot dot-cancelled"></span>キャンセル
+            </button>
+          </div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="listResultSummary" class="list-result-summary">0件を表示中</span>
+        </div>
+
+        <div id="bookingList" class="record-list"></div>
+      </section>
+
+      <!-- Tab 2: Form -->
+      <section id="panel-form" class="tab-panel hidden" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 id="formHeading" class="card-title">予定の新規登録</h2>
+              <p class="card-subtitle">
+                日程調整カレンダー種別・担当者・会議室/オンライン種別を選んで予定を登録できます
+              </p>
+            </div>
+          </div>
+
+          <div id="bookingEditBanner" class="edit-banner hidden">
+            <span id="bookingEditBannerText">編集中</span>
+            <button type="button" id="cancelBookingEditBtn" class="btn btn-sm">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="bookingForm" novalidate>
+            <input type="hidden" id="bookingId" value="" />
+
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="bookingTitle">
+                  件名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="bookingTitle"
+                  required
+                  placeholder="例：クラウド会計導入の初回ヒアリング"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="bookingGuestName">
+                  取引先・相手名<span class="req">*</span>
+                </label>
+                <input type="text" id="bookingGuestName" required placeholder="例：田中 一郎 様" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="bookingCompany">会社名</label>
+                <input type="text" id="bookingCompany" placeholder="例：株式会社あおば商事" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="bookingEmail">メール</label>
+                <input type="email" id="bookingEmail" placeholder="例：tanaka@example.co.jp" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="bookingCalendarType">
+                  日程調整カレンダー種別
+                </label>
+                <select id="bookingCalendarType"></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="bookingMember">担当者</label>
+                <select id="bookingMember"></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="bookingLocation">会議室・オンライン種別</label>
+                <select id="bookingLocation"></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="bookingDate">
+                  日付<span class="req">*</span>
+                </label>
+                <input type="date" id="bookingDate" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="bookingStartTime">
+                  開始時刻<span class="req">*</span>
+                </label>
+                <input type="time" id="bookingStartTime" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="bookingDuration">
+                  所要時間（分）<span class="req">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="bookingDuration"
+                  min="15"
+                  max="480"
+                  step="5"
+                  value="30"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="bookingStatus">ステータス</label>
+                <select id="bookingStatus">
+                  <option value="調整中">調整中</option>
+                  <option value="確定">確定</option>
+                  <option value="キャンセル">キャンセル</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="bookingMemo">メモ</label>
+                <textarea
+                  id="bookingMemo"
+                  placeholder="事前ヒアリング内容、接続URL、会議室の準備物などを記入"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" id="bookingSubmitBtn" class="btn btn-primary">
+                予定を登録する
+              </button>
+              <button type="button" id="bookingResetBtn" class="btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master -->
+      <section id="panel-master" class="tab-panel hidden" data-panel="master">
+        <div class="master-grid">
+          <!-- Calendar Types Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">調整カレンダー種別マスタ</h2>
+                <p class="card-subtitle">
+                  日程調整枠の種別と標準所要時間を追加・編集・削除できます
+                </p>
+              </div>
+            </div>
+
+            <div id="calendarTypeList" class="master-list"></div>
+
+            <div id="calendarTypeEditBanner" class="edit-banner hidden">
+              <span id="calendarTypeEditBannerText">カレンダー種別を編集中</span>
+              <button type="button" id="cancelCalendarTypeEditBtn" class="btn btn-sm">
+                キャンセル
+              </button>
+            </div>
+
+            <form id="calendarTypeForm" class="master-form" novalidate>
+              <input type="hidden" id="calendarTypeId" value="" />
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label class="field-label" for="calendarTypeName">
+                    種別名<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="calendarTypeName"
+                    required
+                    placeholder="例：初回ヒアリング（オンライン）"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="calendarTypeDuration">
+                    所要時間(分)<span class="req">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    id="calendarTypeDuration"
+                    min="15"
+                    max="480"
+                    step="5"
+                    value="30"
+                    required
+                  />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="calendarTypeDesc">説明</label>
+                <input
+                  type="text"
+                  id="calendarTypeDesc"
+                  placeholder="例：新規お問い合わせ・課題ヒアリング用"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" id="calendarTypeSubmitBtn" class="btn btn-primary btn-sm">
+                  カレンダー種別を追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Members & Rooms Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">担当者・会議室マスタ</h2>
+                <p class="card-subtitle">
+                  日程調整を担当するメンバーと利用可能な会議室を管理できます
+                </p>
+              </div>
+            </div>
+
+            <div id="resourceList" class="master-list"></div>
+
+            <div id="resourceEditBanner" class="edit-banner hidden">
+              <span id="resourceEditBannerText">担当者・会議室を編集中</span>
+              <button type="button" id="cancelResourceEditBtn" class="btn btn-sm">
+                キャンセル
+              </button>
+            </div>
+
+            <form id="resourceForm" class="master-form" novalidate>
+              <input type="hidden" id="resourceId" value="" />
+              <div class="master-form-row-resource">
+                <div class="field-group">
+                  <label class="field-label" for="resourceName">
+                    名前<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="resourceName"
+                    required
+                    placeholder="例：佐藤 健太 / 第1会議室"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="resourceType">
+                    種別<span class="req">*</span>
+                  </label>
+                  <select id="resourceType" required>
+                    <option value="担当者">担当者</option>
+                    <option value="会議室">会議室</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="resourceAvailability">
+                  受付時間帯<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="resourceAvailability"
+                  required
+                  placeholder="例：平日 10:00〜18:00"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" id="resourceSubmitBtn" class="btn btn-primary btn-sm">
+                  担当者・会議室を追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section id="panel-data" class="tab-panel hidden" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                ブラウザ内保存（localStorage）とローカルフォルダ自動保存（File System Access
+                API）に対応しています
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>ローカルフォルダ自動保存（PC向け）</h3>
+              <p id="fsSupportNote">
+                対応ブラウザ（Chrome / Edge等）では、指定フォルダ内の
+                <code>timerex-daitai-data.json</code>
+                へ変更内容を自動保存できます。非対応ブラウザでは自動的にブラウザ内（localStorage）へ保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="dataConnectFolderBtn" class="btn btn-primary btn-sm">
+                  保存フォルダを選ぶ
+                </button>
+                <button type="button" id="dataDisconnectFolderBtn" class="btn btn-sm hidden">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSVエクスポート（UTF-8 BOM付）</h3>
+              <p>
+                登録されているすべての予定をExcelで文字化けせずに開けるUTF-8（BOM付き）CSV形式でダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="exportCsvBtn" class="btn btn-secondary btn-sm">
+                  予定一覧をCSV出力
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ・復元</h3>
+              <p>
+                予定・カレンダー種別・担当者/会議室マスタの全データをJSONファイルに書き出し、別端末や別ブラウザへ復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="exportJsonBtn" class="btn btn-secondary btn-sm">
+                  JSONを書き出す
+                </button>
+                <label class="btn btn-sm file-input-label" for="importJsonInput">
+                  JSONから復元
+                </label>
+                <input
+                  type="file"
+                  id="importJsonInput"
+                  accept="application/json,.json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプル再投入・全データ初期化</h3>
+              <p>
+                動作検証用にサンプルデータ（予定6件・カレンダー種別3件・担当者/会議室4件）を再投入するか、すべてのデータを0件に初期化します。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="reseedSampleBtn" class="btn btn-warning btn-sm">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" id="resetAllDataBtn" class="btn btn-danger btn-sm">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/timerex-ai-jisaku-daitai">解説記事へ戻る</a>
+          <a href="/app-kaihatsu">アプリ自作ガイド</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本ツールはブラウザ内完結で動作する無料体験版デモです。入力されたデータは外部サーバーへ送信されません。URLを共有しても他者の画面へ自動同期されることはありません。実務での利用・データ管理はご利用者様の自己責任にて行ってください。本デモに関する個別サポート・動作保証の対象外となります。
+        </p>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

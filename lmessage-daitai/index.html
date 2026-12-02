@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LINE配信シナリオ＆タグ分類・友だち管理ボード｜L Message代替・動作体験版</title>
+    <meta
+      name="description"
+      content="L Message（エルメ）代替の動作体験版。ブラウザ内完結でLINE友だちのタグ分類・ステップ配信シナリオ設計・配信通数試算・CSV出力を体験できます。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">L Message代替・無料体験版</span>
+          <h1 class="brand-title">LINE配信シナリオ＆タグ分類・友だち管理ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewFriendBtn">
+            ＋ 友だちを新規登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存先：ブラウザ内保存（localStorage）／外部サーバー送信なし
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-warning btn-sm hidden" id="reconnectFolderBtn">
+            フォルダ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="quickFolderBtn">
+            ローカルフォルダ自動保存を設定
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前のご注意：</strong>
+        本アプリは<strong>ブラウザ内完結（外部送信なし）</strong>の動作体験版です。入力した友だち情報・シナリオ・タグはお使いのブラウザ内（または任意で接続したローカルフォルダ）にのみ保存され、<strong
+          >実際のLINE公式アカウント／LINE Messaging APIには接続されません</strong
+        >（配信通数は試算表示のみで実配信は行われません）。また、このURLをお客様や他者へ共有してもあなたのデータは届きません。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="list">
+          1. 友だち一覧・配信ボード
+        </button>
+        <button type="button" class="tab-btn" data-tab="form">2. 友だち登録・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">3. シナリオ・タグ管理</button>
+        <button type="button" class="tab-btn" data-tab="data">4. データ管理・CSV出力</button>
+      </nav>
+
+      <!-- TAB 1: LIST -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="配信サマリーKPI">
+          <div class="kpi-card">
+            <div class="kpi-label">登録友だち数</div>
+            <div class="kpi-value" id="kpiTotalFriends">0名</div>
+            <div class="kpi-note">管理ボード上の全件数</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ステップ配信中</div>
+            <div class="kpi-value is-primary" id="kpiActiveStep">0名</div>
+            <div class="kpi-note">ステータス「ステップ配信中」</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">予約/相談済</div>
+            <div class="kpi-value is-warning" id="kpiConsulted">0名</div>
+            <div class="kpi-note">個別相談＋成約の合計</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">総配信通数試算</div>
+            <div class="kpi-value is-accent" id="kpiEstimatedMessages">0通</div>
+            <div class="kpi-note">停止除く適用シナリオ合計</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">友だち検索・絞り込み</h2>
+              <p class="card-subtitle">
+                表示名・会社名・タグ・適用シナリオ・ステータスで即座にセグメント抽出できます
+              </p>
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="searchInput">キーワード検索</label>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="表示名・本名/会社名・流入経路・メモで検索"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterTag">タグで絞込</label>
+              <select id="filterTag">
+                <option value="">すべてのタグ</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterScenario">シナリオで絞込</label>
+              <select id="filterScenario">
+                <option value="">すべてのシナリオ</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">ステータス</label>
+              <select id="filterStatus">
+                <option value="">すべてのステータス</option>
+                <option value="新規">新規</option>
+                <option value="ステップ配信中">ステップ配信中</option>
+                <option value="個別相談">個別相談</option>
+                <option value="成約">成約</option>
+                <option value="停止">停止</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <button type="button" class="btn" id="resetFilterBtn">条件リセット</button>
+            </div>
+          </div>
+
+          <div class="status-chips" id="statusChips" aria-label="ステータス別クイック絞込"></div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="listCountText">表示中：0件</span>
+          <button type="button" class="btn btn-primary btn-sm" id="listAddFriendBtn">
+            ＋ 友だちを追加
+          </button>
+        </div>
+
+        <div class="record-list" id="friendList"></div>
+      </section>
+
+      <!-- TAB 2: FORM -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="friendFormTitle">友だちの新規登録</h2>
+              <p class="card-subtitle">
+                LINE表示名・流入経路・タグ・適用シナリオ・ステータスをまとめて登録・編集できます
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="friendEditBanner">
+            <span id="friendEditBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancelFriendEditBtn">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="friendForm">
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="fDisplayName">
+                  表示名（LINE表示名）<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="fDisplayName"
+                  required
+                  placeholder="例：たかはし｜整体院オーナー"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="fRealName">本名 / 会社名</label>
+                <input type="text" id="fRealName" placeholder="例：高橋 誠（たかはし整体院）" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="fSource">流入経路</label>
+                <input
+                  type="text"
+                  id="fSource"
+                  list="sourcePresets"
+                  placeholder="例：Instagram広告 / ブログ記事 / セミナーLP"
+                />
+                <datalist id="sourcePresets">
+                  <option value="Instagram広告"></option>
+                  <option value="ブログ記事"></option>
+                  <option value="セミナーLP"></option>
+                  <option value="X（旧Twitter）"></option>
+                  <option value="YouTube"></option>
+                  <option value="紹介"></option>
+                  <option value="店舗QRコード"></option>
+                </datalist>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="fStatus">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="fStatus" required>
+                  <option value="新規">新規</option>
+                  <option value="ステップ配信中">ステップ配信中</option>
+                  <option value="個別相談">個別相談</option>
+                  <option value="成約">成約</option>
+                  <option value="停止">停止</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="fScenario">適用シナリオ</label>
+                <select id="fScenario">
+                  <option value="">（シナリオ未適用）</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <span class="field-label">付与タグ（複数選択可）</span>
+                <div class="tag-checkbox-grid" id="fTagCheckboxes"></div>
+                <span class="field-hint">
+                  タグの追加・編集・削除は「3. シナリオ・タグ管理」タブから行えます。
+                </span>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="fMemo">対応メモ・配信状況</label>
+                <textarea
+                  id="fMemo"
+                  placeholder="例：無料動画視聴済。今週金曜14:00に個別相談予定。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row" style="margin-top: 16px">
+              <button type="submit" class="btn btn-primary" id="friendSubmitBtn">
+                友だちを登録する
+              </button>
+              <button type="button" class="btn" id="friendFormResetBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: MASTER -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <!-- Scenario Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">ステップ配信シナリオ管理</h2>
+                <p class="card-subtitle">
+                  友だちに適用するステップ配信シナリオを追加・編集・削除できます
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="scenarioList"></div>
+
+            <div class="edit-banner hidden" id="scenarioEditBanner">
+              <span id="scenarioEditBannerText">シナリオ編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelScenarioEditBtn">
+                編集キャンセル
+              </button>
+            </div>
+
+            <form class="master-form" id="scenarioForm">
+              <h3 class="master-form-title" id="scenarioFormTitle">新しいシナリオを追加</h3>
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label class="field-label" for="sName">
+                    シナリオ名<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="sName"
+                    required
+                    placeholder="例：登録後5日間教育ステップ"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="sStepCount">
+                    配信ステップ数<span class="req">*</span>
+                  </label>
+                  <input type="number" id="sStepCount" min="1" max="99" value="5" required />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="sTargetTag">対象タグ（推奨セグメント）</label>
+                <select id="sTargetTag">
+                  <option value="">（指定なし）</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="sSummary">配信文面サマリー</label>
+                <textarea
+                  id="sSummary"
+                  placeholder="例：1通目：特典PDF配布 → 2通目：導入事例 → 5通目：個別相談案内"
+                ></textarea>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="scenarioSubmitBtn">
+                  シナリオを追加
+                </button>
+                <button type="button" class="btn btn-sm" id="scenarioResetBtn">クリア</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Tag Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">タグマスタ管理</h2>
+                <p class="card-subtitle">
+                  友だち分類・セグメント配信に使うタグを追加・編集・削除できます
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="tagList"></div>
+
+            <div class="edit-banner hidden" id="tagEditBanner">
+              <span id="tagEditBannerText">タグ編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelTagEditBtn">編集キャンセル</button>
+            </div>
+
+            <form class="master-form" id="tagForm">
+              <h3 class="master-form-title" id="tagFormTitle">新しいタグを追加</h3>
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label class="field-label" for="tName"> タグ名<span class="req">*</span> </label>
+                  <input type="text" id="tName" required placeholder="例：無料動画視聴済" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="tColor">色</label>
+                  <input type="color" id="tColor" value="#0f766e" />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="tDescription">説明</label>
+                <input
+                  type="text"
+                  id="tDescription"
+                  placeholder="例：特典動画を最後まで視聴した見込み客に付与"
+                />
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="tagSubmitBtn">
+                  タグを追加
+                </button>
+                <button type="button" class="btn btn-sm" id="tagResetBtn">クリア</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DATA -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>ローカルフォルダ自動保存（File System Access API）</h3>
+            <p id="folderSupportNote">
+              対応ブラウザ（Chrome / Edge等）では、パソコン内のフォルダを選択して
+              <code>lmessage-daitai-data.json</code>
+              へ自動保存できます。未対応ブラウザではブラウザ内（localStorage）に自動保存されます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="connectFolderBtn">
+                保存フォルダを選択
+              </button>
+              <button
+                type="button"
+                class="btn btn-warning btn-sm hidden"
+                id="dataReconnectFolderBtn"
+              >
+                前回フォルダへ再接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="disconnectFolderBtn">
+                フォルダ連携を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>CSVエクスポート（UTF-8 BOM付）</h3>
+            <p>
+              現在登録されている友だち一覧（付与タグ・適用シナリオ・配信ステップ数・ステータス・メモ含む）を、Excelで文字化けしないUTF-8
+              BOM付きCSVで出力します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">
+                友だち一覧をCSVダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>JSONバックアップ・復元</h3>
+            <p>
+              友だち・シナリオ・タグの全データをJSON形式でバックアップ保存したり、保存済みJSONファイルから丸ごと復元できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="exportJsonBtn">
+                JSONバックアップを保存
+              </button>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="importJsonInput">JSONファイルから復元</label>
+              <input type="file" id="importJsonInput" accept=".json,application/json" />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>サンプル再投入・全データ初期化</h3>
+            <p>
+              動作確認用にサンプルデータ（友だち6件・シナリオ3件・タグ4件）を再投入するか、すべてのデータを0件にリセットできます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="resetAllBtn">
+                全データを初期化（0件）
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/lmessage-ai-jisaku-daitai">L Message代替・AI自作の解説記事に戻る</a>
+          <a href="/app-kaihatsu">自社アプリ開発・制作のご相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本アプリはブラウザ内完結（外部送信なし）の動作体験版です。実際のLINE公式アカウントやLINE
+          Messaging APIには接続されず、メッセージの自動送信は行われません。<br />
+          ※本ツールの利用・カスタマイズおよびデータ管理はご自身の責任（自己責任）にて行ってください。無料体験版のため、個別サポートの対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

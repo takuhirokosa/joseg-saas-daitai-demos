@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>顧客満足度・NPS調査＆回答集計ボード｜SurveyMonkey代替・動作体験版</title>
+    <meta
+      name="description"
+      content="SurveyMonkey代替として使える顧客満足度・NPS調査＆回答集計ボードのブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">SurveyMonkey代替・無料体験版</span>
+          <h1 class="brand-title">顧客満足度・NPS調査＆回答集計ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ➕ NPS回答を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text">
+          💾 保存先：ブラウザ内（localStorage）に自動保存中（外部送信なし）
+        </span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        NPS（0〜10点）の自動スコア算出、推奨者・中立者・批判者の分類、低スコア顧客のフォロー管理のたたき台としてご活用ください。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          📊 NPS集計・回答一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ✏️ 回答登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          🎯 調査キャンペーン設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">NPSスコア（-100〜+100）</div>
+            <div class="kpi-value is-primary" id="kpi-nps">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">推奨者（9〜10点）</div>
+            <div class="kpi-value is-success" id="kpi-promoters">0%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">中立者（7〜8点）</div>
+            <div class="kpi-value is-warning" id="kpi-passives">0%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">批判者（0〜6点）</div>
+            <div class="kpi-value is-danger" id="kpi-detractors">0%</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">
+            <span>📈 NPSセグメント構成比（推奨者 − 批判者）</span>
+            <span class="badge badge-primary" id="chart-campaign-badge">全キャンペーン対象</span>
+          </h2>
+          <div class="chart-list" id="nps-chart"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">NPS回答一覧・絞り込み検索</h2>
+          <div class="filter-bar">
+            <input
+              type="text"
+              class="input"
+              id="filter-keyword"
+              placeholder="顧客名・担当者・推奨理由コメントで検索..."
+            />
+            <select class="select" id="filter-campaign">
+              <option value="">すべての調査キャンペーン</option>
+            </select>
+            <select class="select" id="filter-tier">
+              <option value="">すべてのNPS分類</option>
+              <option value="推奨者">推奨者（9〜10点）</option>
+              <option value="中立者">中立者（7〜8点）</option>
+              <option value="批判者">批判者（0〜6点）</option>
+            </select>
+            <button type="button" class="btn" id="filter-clear-btn">クリア</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>回答日</th>
+                  <th>調査キャンペーン</th>
+                  <th>顧客名・プラン</th>
+                  <th>NPS点 / 分類</th>
+                  <th>理由コメント</th>
+                  <th>フォロー</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="list-tbody"></tbody>
+            </table>
+          </div>
+          <div class="mobile-cards" id="list-mobile"></div>
+          <div class="empty-state hidden" id="list-empty">条件に一致するNPS回答がありません。</div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <h2 class="card-title" id="form-heading">新規NPS回答の登録</h2>
+          <form id="record-form" class="form-grid">
+            <input type="hidden" id="f-id" />
+            <div class="form-field">
+              <label class="form-label" for="f-campaign">調査キャンペーン *</label>
+              <select class="select" id="f-campaign" required></select>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-date">回答日 *</label>
+              <input type="date" class="input" id="f-date" required />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-customer">顧客名・会社名 *</label>
+              <input
+                type="text"
+                class="input"
+                id="f-customer"
+                required
+                placeholder="例：株式会社〇〇 経営企画部"
+              />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-plan">契約プラン・利用区分</label>
+              <select class="select" id="f-plan"></select>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-nps">推奨度スコア（0〜10点） *</label>
+              <select class="select" id="f-nps" required>
+                <option value="10">10点（強く推奨する・推奨者）</option>
+                <option value="9">9点（推奨する・推奨者）</option>
+                <option value="8">8点（やや良い・中立者）</option>
+                <option value="7">7点（ふつう・中立者）</option>
+                <option value="6">6点（やや不満・批判者）</option>
+                <option value="5">5点（どちらでもない・批判者）</option>
+                <option value="4">4点（不満・批判者）</option>
+                <option value="3">3点（かなり不満・批判者）</option>
+                <option value="2">2点（推奨しない・批判者）</option>
+                <option value="1">1点（全く推奨しない・批判者）</option>
+                <option value="0">0点（絶対に推奨しない・批判者）</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-follow">CSフォロー状況</label>
+              <select class="select" id="f-follow">
+                <option value="未対応">未対応</option>
+                <option value="連絡済">連絡済</option>
+                <option value="解決済">解決済</option>
+                <option value="事例打診済">事例打診済</option>
+              </select>
+            </div>
+            <div class="form-field full">
+              <label class="form-label" for="f-comment">スコアの理由・改善要望</label>
+              <textarea
+                class="textarea"
+                id="f-comment"
+                placeholder="例：レスポンスが速く助かっています。一方で請求書のPDF一括出力があると更に便利です。"
+              ></textarea>
+            </div>
+            <div class="form-field full">
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">💾 回答を保存する</button>
+                <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <h2 class="card-title">調査キャンペーンマスタ</h2>
+            <ul class="master-list" id="master-campaigns"></ul>
+            <div class="inline-add">
+              <input
+                type="text"
+                class="input"
+                id="new-campaign-input"
+                placeholder="例：2026年Q4 四半期NPS調査"
+              />
+              <button type="button" class="btn btn-primary" id="add-campaign-btn">追加</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">契約プラン・顧客区分設定</h2>
+            <ul class="master-list" id="master-plans"></ul>
+            <div class="inline-add">
+              <input
+                type="text"
+                class="input"
+                id="new-plan-input"
+                placeholder="例：スタンダードプラン（年契約）"
+              />
+              <button type="button" class="btn btn-primary" id="add-plan-btn">追加</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <h2 class="card-title">データ書き出し・バックアップ管理</h2>
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>📥 CSVエクスポート（Excel対応）</h3>
+              <p>NPSスコア・分類付きの回答一覧をUTF-8（BOM付き）CSVで出力します。</p>
+              <button type="button" class="btn btn-primary" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>💾 JSONバックアップ書き出し</h3>
+              <p>全NPSデータとマスタ設定をJSON形式で保存します。</p>
+              <button type="button" class="btn" id="export-json-btn">JSONを保存</button>
+            </div>
+            <div class="data-box">
+              <h3>📤 JSONバックアップ復元</h3>
+              <p>保存したJSONファイルからデータを復元します。</p>
+              <input type="file" id="import-json-input" accept=".json" class="hidden" />
+              <button type="button" class="btn" id="import-json-btn">JSONを読み込む</button>
+            </div>
+            <div class="data-box">
+              <h3>🔄 サンプルデータ初期化</h3>
+              <p>テスト入力をリセットし、初期サンプル回答6件に戻します。</p>
+              <button type="button" class="btn btn-danger" id="reset-sample-btn">
+                サンプルに戻す
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

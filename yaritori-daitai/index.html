@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>共有メール対応・二重返信防止ボード｜yaritori代替・動作体験版</title>
+    <meta
+      name="description"
+      content="yaritori代替として使える共有メール対応・二重返信防止ボードのブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">yaritori代替・無料体験版</span>
+          <h1 class="brand-title">共有メール対応・二重返信防止ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 受信メールを登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中・外部送信なし</span>
+        <span class="storage-count" id="storage-count">読み込み中...</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        IMAP/SMTPによる実メール送受信や複数PC間のリアルタイム排他ロックなど本番化にはクラウドDB・メールサーバー連携が必要です。二重返信防止フローの検証・改造のたたき台としてご活用ください。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          📬 共有受信箱
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ✏️ 登録・返信メモ
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          🏷️ アドレス・定型文
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 共有受信箱 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="共有メールサマリー">
+          <div class="kpi-card">
+            <span class="kpi-label">総メール数</span>
+            <strong class="kpi-value" id="kpi-total">0</strong>
+          </div>
+          <div class="kpi-card kpi-danger">
+            <span class="kpi-label">未対応</span>
+            <strong class="kpi-value" id="kpi-open">0</strong>
+          </div>
+          <div class="kpi-card kpi-warning">
+            <span class="kpi-label">🔒 返信ロック中</span>
+            <strong class="kpi-value" id="kpi-locked">0</strong>
+          </div>
+          <div class="kpi-card kpi-success">
+            <span class="kpi-label">返信済</span>
+            <strong class="kpi-value" id="kpi-done">0</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-grid">
+            <div class="field">
+              <label for="filter-keyword">キーワード検索</label>
+              <input
+                type="search"
+                id="filter-keyword"
+                placeholder="差出人・会社名・件名・本文で検索"
+              />
+            </div>
+            <div class="field">
+              <label for="filter-mailbox">共有アドレス</label>
+              <select id="filter-mailbox">
+                <option value="">すべて</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="filter-status">対応ステータス</label>
+              <select id="filter-status">
+                <option value="">すべて</option>
+                <option value="未対応">未対応</option>
+                <option value="返信作成中">返信作成中</option>
+                <option value="上長承認待ち">上長承認待ち</option>
+                <option value="返信済">返信済</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="filter-assignee">担当者</label>
+              <select id="filter-assignee">
+                <option value="">すべて</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="list-meta">
+          <span id="list-result-count">0件表示</span>
+          <button type="button" class="btn btn-sm" id="clear-filter-btn">条件をクリア</button>
+        </div>
+
+        <div id="mail-list" class="record-list"></div>
+      </section>
+
+      <!-- Tab 2: 登録・返信メモ -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="form-heading">受信メールの登録</h2>
+            <button type="button" class="btn btn-sm hidden" id="form-cancel-edit-btn">
+              編集をキャンセル
+            </button>
+          </div>
+          <form id="mail-form" class="form-stack">
+            <input type="hidden" id="f-id" />
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="f-mailbox">受信した共有アドレス</label>
+                <select id="f-mailbox"></select>
+              </div>
+              <div class="field">
+                <label for="f-received">受信日時</label>
+                <input type="datetime-local" id="f-received" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="f-company">差出人 会社名 <span class="req">必須</span></label>
+                <input type="text" id="f-company" required placeholder="例：株式会社つばさ企画" />
+              </div>
+              <div class="field">
+                <label for="f-sender">差出人 氏名 <span class="req">必須</span></label>
+                <input type="text" id="f-sender" required placeholder="例：松田 優子 様" />
+              </div>
+            </div>
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="f-status">ステータス</label>
+                <select id="f-status">
+                  <option value="未対応">未対応</option>
+                  <option value="返信作成中">返信作成中</option>
+                  <option value="上長承認待ち">上長承認待ち</option>
+                  <option value="返信済">返信済</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-assignee">担当者</label>
+                <input
+                  type="text"
+                  id="f-assignee"
+                  placeholder="例：鈴木"
+                  list="assignee-datalist"
+                />
+                <datalist id="assignee-datalist"></datalist>
+              </div>
+              <div class="field">
+                <label for="f-locked-by">返信ロック中の人</label>
+                <input type="text" id="f-locked-by" placeholder="空欄ならロックなし" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="f-subject">メール件名 <span class="req">必須</span></label>
+              <input
+                type="text"
+                id="f-subject"
+                required
+                placeholder="例：【お見積り依頼】年末キャンペーン用のパンフレット印刷について"
+              />
+            </div>
+            <div class="field">
+              <label for="f-body">受信本文 <span class="req">必須</span></label>
+              <textarea
+                id="f-body"
+                rows="3"
+                required
+                placeholder="お客様から届いたメール本文を記録"
+              ></textarea>
+            </div>
+            <div class="field">
+              <label for="f-memo">社内相談メモ・返信下書き</label>
+              <textarea
+                id="f-memo"
+                rows="3"
+                placeholder="担当者間の申し送りや返信文の下書きを記録"
+              ></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">💾 この内容で保存する</button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: アドレス・定型文 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="card">
+          <h2>共有メールアドレス管理</h2>
+          <form id="mailbox-form" class="form-grid-2">
+            <div class="field">
+              <label for="mb-address">共有アドレス <span class="req">必須</span></label>
+              <input type="email" id="mb-address" required placeholder="例：order@company.co.jp" />
+            </div>
+            <div class="field">
+              <label for="mb-label">用途ラベル <span class="req">必須</span></label>
+              <input type="text" id="mb-label" required placeholder="例：受注窓口" />
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">➕ アドレスを追加</button>
+            </div>
+          </form>
+          <div id="mailbox-list" class="badge-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>返信定型文テンプレート</h2>
+          <form id="tpl-form" class="form-stack">
+            <div class="field">
+              <label for="tpl-title">テンプレート名 <span class="req">必須</span></label>
+              <input type="text" id="tpl-title" required placeholder="例：一次受付・確認中のお礼" />
+            </div>
+            <div class="field">
+              <label for="tpl-body">本文 <span class="req">必須</span></label>
+              <textarea
+                id="tpl-body"
+                rows="3"
+                required
+                placeholder="そのまま返信に使える定型文"
+              ></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">📝 定型文を追加</button>
+            </div>
+          </form>
+          <div id="tpl-list" class="record-list" style="margin-top: 14px"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <h2>データ書き出し・バックアップ</h2>
+          <p class="muted-text">
+            共有メール履歴・アドレス設定・返信定型文はブラウザ内に保存されています。バックアップや集計には以下をご利用ください。
+          </p>
+          <div class="action-grid">
+            <button type="button" class="btn btn-primary" id="btn-export-csv">
+              📄 メール一覧をCSV出力（Excel対応）
+            </button>
+            <button type="button" class="btn" id="btn-export-json">
+              💾 全データをJSONバックアップ
+            </button>
+            <label class="btn">
+              📂 JSONファイルから復元
+              <input type="file" id="input-import-json" accept="application/json" hidden />
+            </label>
+            <button type="button" class="btn btn-danger" id="btn-reset-sample">
+              🔄 サンプルデータへ初期化
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

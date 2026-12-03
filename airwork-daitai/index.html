@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>求人応募者・面接日程＆合否管理台帳（Airワーク 採用管理代替・体験版）</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-row">
+          <span class="badge">Airワーク 採用管理代替・体験版</span>
+          <span class="storage-pill">ブラウザ内保存</span>
+        </div>
+        <h1>求人応募者・面接日程＆合否管理台帳</h1>
+        <p class="subtitle">
+          複数媒体や店舗・拠点からの求人応募者を1か所に集約し、面接日程・連絡漏れ・合否結果を見える化
+        </p>
+      </div>
+    </header>
+
+    <nav class="tab-bar" role="tablist" aria-label="メインナビゲーション">
+      <button class="tab-btn active" data-tab="list" role="tab" aria-selected="true">
+        🗂️ 応募者・面接一覧
+      </button>
+      <button class="tab-btn" data-tab="form" role="tab" aria-selected="false">
+        ➕ 応募者登録・編集
+      </button>
+      <button class="tab-btn" data-tab="master" role="tab" aria-selected="false">
+        🏪 求人枠・拠点設定
+      </button>
+      <button class="tab-btn" data-tab="data" role="tab" aria-selected="false">
+        ⚙️ データ管理
+      </button>
+    </nav>
+
+    <main class="container">
+      <!-- TAB 1 -->
+      <section id="tab-list" class="tab-panel active">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="filter-bar">
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="応募者名・求人・拠点・メモで検索..."
+            aria-label="キーワード検索"
+          />
+          <select id="filterStatus" aria-label="ステータスで絞り込み">
+            <option value="">すべての状態</option>
+            <option value="応募受付（未連絡）">応募受付（未連絡）</option>
+            <option value="日程調整中">日程調整中</option>
+            <option value="面接予定">面接予定</option>
+            <option value="合否検討中">合否検討中</option>
+            <option value="採用決定">採用決定</option>
+            <option value="不採用・辞退">不採用・辞退</option>
+          </select>
+          <select id="filterLocation" aria-label="拠点で絞り込み">
+            <option value="">すべての拠点</option>
+          </select>
+          <button type="button" class="btn-primary" id="btnQuickAdd">＋ 応募者を追加</button>
+        </div>
+
+        <div id="applicantList" class="card-grid"></div>
+      </section>
+
+      <!-- TAB 2 -->
+      <section id="tab-form" class="tab-panel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2 id="formHeading">求人応募者を新規登録</h2>
+            <button type="button" class="btn-ghost" id="btnCancelEdit" style="display: none">
+              キャンセルして新規へ
+            </button>
+          </div>
+          <form id="applicantForm" class="form-grid">
+            <input type="hidden" id="appId" />
+            <div class="field-row">
+              <div class="field">
+                <label for="appName">応募者氏名 <span class="req">必須</span></label>
+                <input id="appName" type="text" required placeholder="例：井上 遥" />
+              </div>
+              <div class="field">
+                <label for="appPhone">電話番号 / 連絡先</label>
+                <input id="appPhone" type="text" placeholder="例：090-1234-5678" />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="appJob">応募求人枠 <span class="req">必須</span></label>
+                <select id="appJob" required></select>
+              </div>
+              <div class="field">
+                <label for="appLocation">勤務拠点・店舗</label>
+                <select id="appLocation"></select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="appStatus">選考・合否ステータス</label>
+                <select id="appStatus">
+                  <option value="応募受付（未連絡）">応募受付（未連絡）</option>
+                  <option value="日程調整中">日程調整中</option>
+                  <option value="面接予定">面接予定</option>
+                  <option value="合否検討中">合否検討中</option>
+                  <option value="採用決定">採用決定</option>
+                  <option value="不採用・辞退">不採用・辞退</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="appType">雇用形態</label>
+                <select id="appType">
+                  <option value="正社員">正社員</option>
+                  <option value="パート・アルバイト">パート・アルバイト</option>
+                  <option value="契約社員">契約社員</option>
+                  <option value="業務委託">業務委託</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="appInterviewDate">面接日</label>
+                <input id="appInterviewDate" type="date" />
+              </div>
+              <div class="field">
+                <label for="appInterviewTime">面接時刻・形式</label>
+                <input
+                  id="appInterviewTime"
+                  type="text"
+                  placeholder="例：14:00（対面 / オンライン）"
+                />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="appMemo">希望シフト・面接メモ・合否理由</label>
+              <textarea
+                id="appMemo"
+                rows="4"
+                placeholder="週3日希望、経験年数、面接時の印象や合否連絡日を記録..."
+              ></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary" id="btnSubmitForm">応募者を保存する</button>
+              <button type="reset" class="btn-sub">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3 -->
+      <section id="tab-master" class="tab-panel">
+        <div class="two-col">
+          <div class="panel-card">
+            <h2>募集求人枠マスタ</h2>
+            <p class="hint">募集中の職種・求人枠を自由に追加・削除できます。</p>
+            <form id="jobForm" class="inline-form">
+              <input id="newJobName" type="text" required placeholder="例：受付・事務スタッフ" />
+              <button type="submit" class="btn-primary">追加</button>
+            </form>
+            <ul id="jobList" class="master-list"></ul>
+          </div>
+
+          <div class="panel-card">
+            <h2>勤務拠点・店舗マスタ</h2>
+            <p class="hint">店舗やオフィスごとの応募管理に使う拠点を設定できます。</p>
+            <form id="locForm" class="inline-form">
+              <input id="newLocName" type="text" required placeholder="例：新宿西口店" />
+              <button type="submit" class="btn-primary">追加</button>
+            </form>
+            <ul id="locList" class="master-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4 -->
+      <section id="tab-data" class="tab-panel">
+        <div class="panel-card">
+          <h2>データのバックアップ・出力・初期化</h2>
+          <p class="hint">
+            すべての応募者データはブラウザ内（localStorage）にのみ保存され、外部サーバーへ送信されません。
+          </p>
+          <div class="data-actions">
+            <button type="button" class="btn-primary" id="btnExportCsv">
+              📊 Excel対応CSVをダウンロード
+            </button>
+            <button type="button" class="btn-sub" id="btnExportJson">
+              💾 JSONバックアップを保存
+            </button>
+            <label class="btn-sub file-label">
+              📂 JSONバックアップを復元
+              <input type="file" id="inputImportJson" accept="application/json" hidden />
+            </label>
+            <button type="button" class="btn-sub" id="btnResetSample">
+              🔄 サンプルデータを再投入
+            </button>
+            <button type="button" class="btn-danger" id="btnClearAll">🗑️ 全データを初期化</button>
+          </div>
+          <div id="dataNotice" class="notice-box" style="display: none"></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

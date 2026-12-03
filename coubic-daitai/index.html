@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>教室・レッスン予約＆回数券管理ボード｜Coubic（クービック）代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Coubic（クービック）代替として使える教室・レッスン予約＆回数券管理ボードのブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Coubic代替・無料体験版</span>
+          <h1 class="brand-title">教室・レッスン予約＆回数券管理ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ レッスン予約を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中・外部送信なし</span>
+        <span id="last-saved-label">自動保存ON</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        ヨガ・英会話・ピラティス・個別指導などの少人数教室における「レッスン予約」と「回数券の残回数管理」を1画面でテストできるたたき台です。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list">📅 予約・回数券一覧</button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ 予約・回数券登録</button>
+        <button type="button" class="tab-btn" data-tab="master">🏷️ クラス・券種設定</button>
+        <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+      </nav>
+
+      <!-- Tab 1 -->
+      <section class="tab-panel" id="panel-list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">登録レッスン予約</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">出席確定（予約中）</div>
+            <div class="kpi-value is-primary" id="kpi-booked">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">残回数 1回以下（更新案内）</div>
+            <div class="kpi-value is-danger" id="kpi-low">0名</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">受講完了件数</div>
+            <div class="kpi-value is-accent" id="kpi-done">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">レッスン予約＆回数券消化ボード</h2>
+              <p class="card-sub">「受講済にする」で回数券の残数をワンクリック消化できます。</p>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input
+              type="text"
+              id="filter-search"
+              placeholder="🔍 会員名・クラス名・講師・メモで検索..."
+            />
+            <select id="filter-class" aria-label="クラス絞り込み">
+              <option value="">すべてのクラス</option>
+            </select>
+            <select id="filter-status" aria-label="状態絞り込み">
+              <option value="">すべての状態</option>
+              <option value="予約中">予約中</option>
+              <option value="受講済">受講済</option>
+              <option value="キャンセル">キャンセル</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>レッスン日時</th>
+                  <th>クラス・講師</th>
+                  <th>会員名</th>
+                  <th>回数券・残回数</th>
+                  <th>状態</th>
+                  <th>メモ</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="list-tbody"></tbody>
+            </table>
+          </div>
+          <div class="mobile-cards" id="list-mobile"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section class="tab-panel hidden" id="panel-form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-title">レッスン予約・回数券の登録</h2>
+              <p class="card-sub">予約枠と会員の回数券残数をまとめて登録・編集できます。</p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="form-cancel-edit">
+              新規登録に戻る
+            </button>
+          </div>
+
+          <form id="lesson-form">
+            <input type="hidden" id="f-id" />
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="f-date">レッスン日 *</label>
+                <input type="date" id="f-date" required />
+              </div>
+              <div class="form-group">
+                <label for="f-time">開始時刻 *</label>
+                <input type="time" id="f-time" required />
+              </div>
+              <div class="form-group">
+                <label for="f-class">クラス *</label>
+                <select id="f-class" required></select>
+              </div>
+              <div class="form-group">
+                <label for="f-member">会員名 *</label>
+                <input type="text" id="f-member" placeholder="例：伊藤 さくら" required />
+              </div>
+              <div class="form-group">
+                <label for="f-ticket">利用回数券・プラン *</label>
+                <select id="f-ticket" required></select>
+              </div>
+              <div class="form-group">
+                <label for="f-remaining">残り回数 *</label>
+                <input type="number" id="f-remaining" min="0" value="4" required />
+              </div>
+              <div class="form-group">
+                <label for="f-status">ステータス</label>
+                <select id="f-status">
+                  <option value="予約中">予約中</option>
+                  <option value="受講済">受講済</option>
+                  <option value="キャンセル">キャンセル</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="f-expire">回数券 有効期限</label>
+                <input type="date" id="f-expire" />
+              </div>
+              <div class="form-group full">
+                <label for="f-memo">指導メモ・引き継ぎ事項</label>
+                <textarea
+                  id="f-memo"
+                  placeholder="例：腰痛気味のため無理な後屈は避ける。次回更新案内予定。"
+                ></textarea>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-top: 14px">
+              <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                💾 予約と回数券を保存
+              </button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section class="tab-panel hidden" id="panel-master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">クラス・講師マスタ</h2>
+                <p class="card-sub">レッスン名・担当講師・定員を自由に設定できます。</p>
+              </div>
+            </div>
+            <ul class="master-list" id="class-list"></ul>
+            <div class="master-add-row">
+              <input type="text" id="new-class-name" placeholder="クラス名（例：朝ヨガ初級）" />
+              <input type="text" id="new-class-inst" placeholder="講師名" />
+              <input type="number" id="new-class-cap" placeholder="定員" value="6" min="1" />
+              <button type="button" class="btn btn-primary btn-sm" id="add-class-btn">追加</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">回数券・月謝プランマスタ</h2>
+                <p class="card-sub">回数券の名称・総回数・販売価格を管理します。</p>
+              </div>
+            </div>
+            <ul class="master-list" id="ticket-list"></ul>
+            <div class="master-add-row">
+              <input type="text" id="new-ticket-name" placeholder="券種名（例：8回券）" />
+              <input type="number" id="new-ticket-count" placeholder="回数" value="8" min="1" />
+              <input type="number" id="new-ticket-price" placeholder="価格" value="22000" min="0" />
+              <button type="button" class="btn btn-primary btn-sm" id="add-ticket-btn">追加</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section class="tab-panel hidden" id="panel-data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・バックアップ</h2>
+              <p class="card-sub">
+                CSV出力・JSONバックアップ＆復元・サンプル初期化がブラウザ内で完結します。
+              </p>
+            </div>
+          </div>
+          <div class="data-actions-grid">
+            <div class="action-box">
+              <h3>📄 CSVファイル出力（Excel対応）</h3>
+              <p>レッスン予約と回数券残数の一覧をUTF-8（BOM付き）CSVで書き出します。</p>
+              <button type="button" class="btn btn-primary btn-sm" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="action-box">
+              <h3>💾 JSONバックアップ保存</h3>
+              <p>クラス・券種マスタを含む全データをJSONファイルで保存します。</p>
+              <button type="button" class="btn btn-sm" id="export-json-btn">
+                JSONバックアップを保存
+              </button>
+            </div>
+            <div class="action-box">
+              <h3>📂 JSONバックアップ復元</h3>
+              <p>保存済みのJSONファイルを読み込み、データを元の状態へ戻します。</p>
+              <input type="file" id="import-json-file" accept=".json" />
+            </div>
+            <div class="action-box">
+              <h3>🔄 サンプルデータに初期化</h3>
+              <p>現在のデータをリセットし、教室予約サンプルに戻します。</p>
+              <button type="button" class="btn btn-danger btn-sm" id="reset-sample-btn">
+                サンプルデータへ戻す
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

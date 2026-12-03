@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>チケット管理・対応ステータス＆SLAボード｜Freshdesk代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Freshdesk代替として使えるチケット管理・対応ステータス＆SLAボードのブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Freshdesk代替・無料体験版</span>
+          <h1 class="brand-title">チケット管理・対応ステータス＆SLAボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 新規チケットを起票
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中・外部送信なし</span>
+        <span class="storage-count" id="storage-count">読み込み中...</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        メール自動チケット化やSlackへのSLAアラート通知など本番化にはクラウドDB・API連携が必要です。社内のヘルプデスク台帳検証や自作のたたき台としてご活用ください。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          🎫 チケット・SLA一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ✏️ 起票・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          ⏱️ SLAルール設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 一覧・SLA監視 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="チケットサマリー">
+          <div class="kpi-card">
+            <span class="kpi-label">総チケット</span>
+            <strong class="kpi-value" id="kpi-total">0</strong>
+          </div>
+          <div class="kpi-card kpi-danger">
+            <span class="kpi-label">SLA超過・緊急</span>
+            <strong class="kpi-value" id="kpi-urgent">0</strong>
+          </div>
+          <div class="kpi-card kpi-warning">
+            <span class="kpi-label">オープン・対応中</span>
+            <strong class="kpi-value" id="kpi-active">0</strong>
+          </div>
+          <div class="kpi-card kpi-success">
+            <span class="kpi-label">解決済</span>
+            <strong class="kpi-value" id="kpi-closed">0</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-grid">
+            <div class="field">
+              <label for="filter-keyword">キーワード検索</label>
+              <input
+                type="search"
+                id="filter-keyword"
+                placeholder="チケット番号・会社名・件名・内容で検索"
+              />
+            </div>
+            <div class="field">
+              <label for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="">すべて</option>
+                <option value="オープン">オープン</option>
+                <option value="対応中">対応中</option>
+                <option value="顧客確認待ち">顧客確認待ち</option>
+                <option value="解決済">解決済</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="filter-priority">優先度</label>
+              <select id="filter-priority">
+                <option value="">すべて</option>
+                <option value="緊急">緊急</option>
+                <option value="高">高</option>
+                <option value="中">中</option>
+                <option value="低">低</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="filter-assignee">担当者</label>
+              <select id="filter-assignee">
+                <option value="">すべて</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="list-meta">
+          <span id="list-result-count">0件表示</span>
+          <button type="button" class="btn btn-sm" id="clear-filter-btn">条件をクリア</button>
+        </div>
+
+        <div id="ticket-list" class="record-list"></div>
+      </section>
+
+      <!-- Tab 2: 起票・編集 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="form-heading">新規チケットの起票</h2>
+            <button type="button" class="btn btn-sm hidden" id="form-cancel-edit-btn">
+              編集をキャンセル
+            </button>
+          </div>
+          <form id="ticket-form" class="form-stack">
+            <input type="hidden" id="f-id" />
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="f-company">取引先・部署名 <span class="req">必須</span></label>
+                <input type="text" id="f-company" required placeholder="例：株式会社さくら商事" />
+              </div>
+              <div class="field">
+                <label for="f-requester">依頼者名 <span class="req">必須</span></label>
+                <input type="text" id="f-requester" required placeholder="例：渡辺 健太 様" />
+              </div>
+            </div>
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="f-category">種別</label>
+                <select id="f-category">
+                  <option value="システム障害">システム障害</option>
+                  <option value="操作質問">操作質問</option>
+                  <option value="アカウント・権限">アカウント・権限</option>
+                  <option value="機能要望">機能要望</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-priority">優先度</label>
+                <select id="f-priority">
+                  <option value="緊急">緊急</option>
+                  <option value="高">高</option>
+                  <option value="中" selected>中</option>
+                  <option value="低">低</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-status">ステータス</label>
+                <select id="f-status">
+                  <option value="オープン">オープン</option>
+                  <option value="対応中">対応中</option>
+                  <option value="顧客確認待ち">顧客確認待ち</option>
+                  <option value="解決済">解決済</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="f-assignee">担当者</label>
+                <input
+                  type="text"
+                  id="f-assignee"
+                  placeholder="例：木村"
+                  list="assignee-datalist"
+                />
+                <datalist id="assignee-datalist"></datalist>
+              </div>
+              <div class="field">
+                <label for="f-due">SLA回答期限 <span class="req">必須</span></label>
+                <input type="datetime-local" id="f-due" required />
+              </div>
+            </div>
+            <div class="field">
+              <label for="f-subject">チケット件名 <span class="req">必須</span></label>
+              <input
+                type="text"
+                id="f-subject"
+                required
+                placeholder="例：受注画面からPDF出力するとエラー500が表示される"
+              />
+            </div>
+            <div class="field">
+              <label for="f-detail">事象・問い合わせ詳細 <span class="req">必須</span></label>
+              <textarea
+                id="f-detail"
+                rows="3"
+                required
+                placeholder="発生日時、再現手順、影響範囲などを記録"
+              ></textarea>
+            </div>
+            <div class="field">
+              <label for="f-memo">原因調査・対応ログ</label>
+              <textarea
+                id="f-memo"
+                rows="3"
+                placeholder="切り分け結果や回答内容、次回アクションを記録"
+              ></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">💾 チケットを保存する</button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: SLAルール設定 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="card">
+          <h2 id="sla-form-heading">SLA基準・エスカレーションルールを追加</h2>
+          <form id="sla-form" class="form-stack">
+            <input type="hidden" id="sla-id" />
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="sla-priority">対象優先度</label>
+                <select id="sla-priority">
+                  <option value="緊急">緊急</option>
+                  <option value="高">高</option>
+                  <option value="中">中</option>
+                  <option value="低">低</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sla-first">初回応答目標 <span class="req">必須</span></label>
+                <input type="text" id="sla-first" required placeholder="例：1時間以内" />
+              </div>
+              <div class="field">
+                <label for="sla-resolve">解決目標 <span class="req">必須</span></label>
+                <input type="text" id="sla-resolve" required placeholder="例：4時間以内" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="sla-owner">エスカレーション先</label>
+                <input type="text" id="sla-owner" placeholder="例：CSリーダー・開発責任者" />
+              </div>
+              <div class="field">
+                <label for="sla-note">運用ルールメモ</label>
+                <input type="text" id="sla-note" placeholder="例：期限30分前に社内チャットへ共有" />
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">⏱️ SLAルールを保存する</button>
+              <button type="button" class="btn hidden" id="sla-cancel-btn">編集キャンセル</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2>登録済みSLAルール一覧</h2>
+          <div id="sla-list" class="record-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <h2>データ書き出し・バックアップ</h2>
+          <p class="muted-text">
+            チケットデータとSLAルールはブラウザ内に保存されています。月次SLA集計やバックアップには以下をご利用ください。
+          </p>
+          <div class="action-grid">
+            <button type="button" class="btn btn-primary" id="btn-export-csv">
+              📄 チケット一覧をCSV出力（Excel対応）
+            </button>
+            <button type="button" class="btn" id="btn-export-json">
+              💾 全データをJSONバックアップ
+            </button>
+            <label class="btn">
+              📂 JSONファイルから復元
+              <input type="file" id="input-import-json" accept="application/json" hidden />
+            </label>
+            <button type="button" class="btn btn-danger" id="btn-reset-sample">
+              🔄 サンプルデータへ初期化
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

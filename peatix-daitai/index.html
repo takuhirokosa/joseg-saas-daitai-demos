@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>セミナー・勉強会申込＆出席管理台帳｜Peatix代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Peatix代替として使えるセミナー・勉強会申込＆出席管理台帳のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Peatix代替・無料体験版</span>
+          <h1 class="brand-title">セミナー・勉強会申込＆出席管理台帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ➕ 申込者を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text">
+          💾 保存先：ブラウザ内（localStorage）に自動保存中（外部送信なし）
+        </span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        セミナー申込者の名簿管理・入金確認・当日の出席チェック・開催回別集計のたたき台としてご活用ください（社外決済はStripe等と連携して本番化します）。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          🎟️ 申込一覧・出席管理
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ✏️ 申込登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          📅 セミナー・券種設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">申込総数</div>
+            <div class="kpi-value" id="kpi-total">0名</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">入金確認済</div>
+            <div class="kpi-value is-primary" id="kpi-paid">0名</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">当日出席済</div>
+            <div class="kpi-value is-success" id="kpi-attended">0名</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">売上合計（入金済）</div>
+            <div class="kpi-value is-accent" id="kpi-revenue">¥0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">
+            <span>📊 開催回別の申込・出席状況</span>
+            <span class="badge badge-primary" id="chart-event-badge">全セミナー対象</span>
+          </h2>
+          <div class="chart-list" id="event-chart"></div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">申込者リスト・ワンクリック受付</h2>
+          <div class="filter-bar">
+            <input
+              type="text"
+              class="input"
+              id="filter-keyword"
+              placeholder="氏名・会社名・メール・メモで検索..."
+            />
+            <select class="select" id="filter-event">
+              <option value="">すべてのセミナー</option>
+            </select>
+            <select class="select" id="filter-attendance">
+              <option value="">すべての出席状況</option>
+              <option value="未受付">未受付</option>
+              <option value="出席済">出席済</option>
+              <option value="欠席・キャンセル">欠席・キャンセル</option>
+            </select>
+            <button type="button" class="btn" id="filter-clear-btn">クリア</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>申込日</th>
+                  <th>セミナー・券種</th>
+                  <th>参加者・会社名</th>
+                  <th>金額 / 入金</th>
+                  <th>出席状況</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="list-tbody"></tbody>
+            </table>
+          </div>
+          <div class="mobile-cards" id="list-mobile"></div>
+          <div class="empty-state hidden" id="list-empty">条件に一致する申込者がいません。</div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <h2 class="card-title" id="form-heading">新規セミナー申込の登録</h2>
+          <form id="record-form" class="form-grid">
+            <input type="hidden" id="f-id" />
+            <div class="form-field">
+              <label class="form-label" for="f-event">対象セミナー *</label>
+              <select class="select" id="f-event" required></select>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-ticket">チケット券種 *</label>
+              <select class="select" id="f-ticket" required></select>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-name">参加者氏名 *</label>
+              <input type="text" class="input" id="f-name" required placeholder="例：山田 花子" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-company">会社名・屋号</label>
+              <input type="text" class="input" id="f-company" placeholder="例：株式会社〇〇" />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-date">申込日 *</label>
+              <input type="date" class="input" id="f-date" required />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-amount">チケット金額（円） *</label>
+              <input
+                type="number"
+                class="input"
+                id="f-amount"
+                min="0"
+                step="100"
+                required
+                value="5500"
+              />
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-payment">入金ステータス</label>
+              <select class="select" id="f-payment">
+                <option value="入金済">入金済</option>
+                <option value="未入金">未入金</option>
+                <option value="無料枠">無料枠</option>
+                <option value="返金済">返金済</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label class="form-label" for="f-attendance">当日出席状況</label>
+              <select class="select" id="f-attendance">
+                <option value="未受付">未受付</option>
+                <option value="出席済">出席済</option>
+                <option value="欠席・キャンセル">欠席・キャンセル</option>
+              </select>
+            </div>
+            <div class="form-field full">
+              <label class="form-label" for="f-memo">事前質問・領収書宛名メモ</label>
+              <textarea
+                class="textarea"
+                id="f-memo"
+                placeholder="例：領収書は法人名義で希望。導入事例の質問あり。"
+              ></textarea>
+            </div>
+            <div class="form-field full">
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">💾 申込データを保存</button>
+                <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <h2 class="card-title">開催セミナーマスタ</h2>
+            <ul class="master-list" id="master-events"></ul>
+            <div class="inline-add">
+              <input
+                type="text"
+                class="input"
+                id="new-event-input"
+                placeholder="例：12/18 中小企業AI自動化実践セミナー"
+              />
+              <button type="button" class="btn btn-primary" id="add-event-btn">追加</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">チケット券種マスタ</h2>
+            <ul class="master-list" id="master-tickets"></ul>
+            <div class="inline-add">
+              <input
+                type="text"
+                class="input"
+                id="new-ticket-input"
+                placeholder="例：VIP懇親会付き（11,000円）"
+              />
+              <button type="button" class="btn btn-primary" id="add-ticket-btn">追加</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <h2 class="card-title">データ書き出し・バックアップ管理</h2>
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>📥 参加者名簿CSVエクスポート</h3>
+              <p>受付名簿・請求確認用のUTF-8（BOM付き）CSVファイルを書き出します。</p>
+              <button type="button" class="btn btn-primary" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>💾 JSONバックアップ書き出し</h3>
+              <p>申込データとセミナー設定をJSONファイルに保存します。</p>
+              <button type="button" class="btn" id="export-json-btn">JSONを保存</button>
+            </div>
+            <div class="data-box">
+              <h3>📤 JSONバックアップ復元</h3>
+              <p>保存済みのJSONファイルを読み込んで台帳を復元します。</p>
+              <input type="file" id="import-json-input" accept=".json" class="hidden" />
+              <button type="button" class="btn" id="import-json-btn">JSONを読み込む</button>
+            </div>
+            <div class="data-box">
+              <h3>🔄 サンプルデータ初期化</h3>
+              <p>テスト入力をリセットし、初期サンプル申込6名に戻します。</p>
+              <button type="button" class="btn btn-danger" id="reset-sample-btn">
+                サンプルに戻す
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ステップ形式の業務マニュアル作成・共有帳｜Teachme Biz代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Teachme Biz代替として使えるステップ形式の業務マニュアル作成・共有帳のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Teachme Biz代替・無料体験版</span>
+          <h1 class="brand-title">ステップ形式の業務マニュアル作成・共有帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 新規マニュアル作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </span>
+        <span class="storage-status-text" id="last-saved-text">外部送信なし・オフライン動作</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        複数拠点でのリアルタイム閲覧・既読管理・動画マニュアル配信の本番運用にはクラウドDB接続が必要です。まずは自社マニュアルの型づくりや自作のたたき台としてご活用ください。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          一覧・検索
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          新規登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          マスタ・設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 一覧・検索 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="マニュアルサマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総マニュアル数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">公開中</div>
+            <div class="kpi-value is-primary" id="kpi-published">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">下書き</div>
+            <div class="kpi-value is-warning" id="kpi-draft">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">総ステップ数</div>
+            <div class="kpi-value is-accent" id="kpi-steps">0手順</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">業務マニュアル一覧・ステップ確認</h2>
+              <p class="card-sub">
+                キーワード・カテゴリ・公開状態で絞り込み、手順をその場で確認できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <input
+              type="text"
+              id="filter-query"
+              placeholder="キーワード検索（タイトル・手順・注意点など）"
+              aria-label="キーワード検索"
+            />
+            <select id="filter-category" aria-label="カテゴリ絞り込み">
+              <option value="">すべてのカテゴリ</option>
+            </select>
+            <select id="filter-status" aria-label="ステータス絞り込み">
+              <option value="">すべての状態</option>
+              <option value="公開中">公開中</option>
+              <option value="下書き">下書き</option>
+            </select>
+          </div>
+
+          <div class="manual-list" id="manual-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 新規登録・編集 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規マニュアルを登録</h2>
+              <p class="card-sub">
+                1手順＝1ステップで登録すると、新人スタッフでも迷わず作業できます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="form-cancel-edit">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="manual-form">
+            <input type="hidden" id="edit-id" />
+            <div class="form-grid">
+              <div class="form-group full">
+                <label for="f-title">マニュアルタイトル（必須）</label>
+                <input
+                  type="text"
+                  id="f-title"
+                  required
+                  placeholder="例：開店前レジ立ち上げ＆釣銭準備手順"
+                />
+              </div>
+              <div class="form-group">
+                <label for="f-category">カテゴリ</label>
+                <select id="f-category"></select>
+              </div>
+              <div class="form-group">
+                <label for="f-dept">対象部署・チーム</label>
+                <select id="f-dept"></select>
+              </div>
+              <div class="form-group">
+                <label for="f-status">公開ステータス</label>
+                <select id="f-status">
+                  <option value="公開中">公開中</option>
+                  <option value="下書き">下書き</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="f-minutes">所要時間目安（分）</label>
+                <input type="number" id="f-minutes" min="1" max="240" value="10" />
+              </div>
+              <div class="form-group full">
+                <label for="f-desc">概要・目的</label>
+                <textarea
+                  id="f-desc"
+                  placeholder="例：毎朝9:30までにアルバイト・正社員の誰が入っても同じ品質で開店準備を終えるための標準手順。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="card-header" style="margin-top: 16px">
+              <div>
+                <h3 class="card-title">ステップ手順（順番に実行）</h3>
+                <p class="card-sub">必要なだけステップを追加・削除できます。</p>
+              </div>
+              <button type="button" class="btn btn-sm" id="add-step-btn">＋ ステップを追加</button>
+            </div>
+
+            <div class="step-editor-list" id="step-editor-list"></div>
+
+            <div class="btn-row" style="margin-top: 14px">
+              <button type="submit" class="btn btn-primary">マニュアルを保存</button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: マスタ・設定 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <h2 class="card-title">カテゴリマスタ管理</h2>
+            <p class="card-sub">マニュアルの分類カテゴリを自社に合わせて追加・削除できます。</p>
+            <div class="btn-row" style="margin-top: 10px">
+              <input
+                type="text"
+                id="new-category-input"
+                placeholder="新しいカテゴリ名（例：クレーム対応）"
+                style="flex: 1"
+              />
+              <button type="button" class="btn btn-primary btn-sm" id="add-category-btn">
+                追加
+              </button>
+            </div>
+            <div class="chip-list" id="category-chip-list"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">対象部署・チームマスタ</h2>
+            <p class="card-sub">現場の部署や店舗チームを自由に登録できます。</p>
+            <div class="btn-row" style="margin-top: 10px">
+              <input
+                type="text"
+                id="new-dept-input"
+                placeholder="新しい部署名（例：配送・倉庫）"
+                style="flex: 1"
+              />
+              <button type="button" class="btn btn-primary btn-sm" id="add-dept-btn">追加</button>
+            </div>
+            <div class="chip-list" id="dept-chip-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データバックアップ・書き出し・初期化</h2>
+              <p class="card-sub">
+                ブラウザ内に保存された全マニュアルとマスタ設定をJSON/CSVで出力・復元できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>CSVエクスポート（Excel対応）</h3>
+              <p>マニュアル一覧と全ステップ内容をUTF-8 BOM付きCSVで書き出します。</p>
+              <button type="button" class="btn btn-primary btn-sm" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ出力</h3>
+              <p>別PCへの引っ越しや定期バックアップ用に全データをJSON保存します。</p>
+              <button type="button" class="btn btn-primary btn-sm" id="export-json-btn">
+                JSONをダウンロード
+              </button>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ復元</h3>
+              <p>保存しておいたJSONファイルを読み込んで状態を復元します。</p>
+              <input type="file" id="import-json-input" accept="application/json" class="hidden" />
+              <button type="button" class="btn btn-sm" id="import-json-btn">
+                JSONファイルを選択して復元
+              </button>
+            </div>
+
+            <div class="data-box">
+              <h3>サンプルデータへ初期化</h3>
+              <p>入力データをすべてリセットし、初期サンプルマニュアルに戻します。</p>
+              <button type="button" class="btn btn-danger btn-sm" id="reset-sample-btn">
+                サンプル状態に戻す
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

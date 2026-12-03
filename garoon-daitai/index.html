@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>社内掲示板・回覧板＆設備予約ポータル｜サイボウズ Garoon代替・動作体験版</title>
+    <meta
+      name="description"
+      content="サイボウズ Garoon代替として使える社内掲示板・回覧板＆設備予約ポータルのブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">サイボウズ Garoon代替・無料体験版</span>
+          <h1 class="brand-title">社内掲示板・回覧板＆設備予約ポータル</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 掲示・回覧・予約を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中（外部送信なし）</span>
+        <span class="storage-meta" id="storage-meta">最終更新：--</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        複数拠点・数百名での認証権限管理やリアルタイム既読集計など本番化にはクラウドDB接続が必要です。
+        少人数向け社内ポータルの検証・自作のたたき台としてご活用ください（自己責任・個別サポート対象外）。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="portal" aria-selected="true">
+          🏢 掲示板・回覧板＆設備予約
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ➕ 新規投稿・設備予約
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          🗓️ 設備マスタ・部署設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 掲示板・回覧板＆設備予約 -->
+      <section class="tab-panel" id="panel-portal" data-panel="portal">
+        <div class="kpi-grid" aria-label="ポータルサマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">全ポータル件数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未確認（回覧・重要）</div>
+            <div class="kpi-value is-warning" id="kpi-unread">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">設備予約件数</div>
+            <div class="kpi-value is-primary" id="kpi-facility">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">登録設備数</div>
+            <div class="kpi-value is-accent" id="kpi-assets">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">社内ポータル絞り込み</h2>
+              <p class="card-subtitle">掲示板・回覧板・設備予約を1画面で横断検索できます</p>
+            </div>
+            <button type="button" class="btn btn-sm" id="reset-filter-btn">絞り込み解除</button>
+          </div>
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-q">キーワード検索</label>
+              <input type="text" id="filter-q" placeholder="件名・発信者・本文で検索..." />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-kind">種別</label>
+              <select id="filter-kind">
+                <option value="">すべて</option>
+                <option value="掲示板">掲示板</option>
+                <option value="回覧板">回覧板</option>
+                <option value="設備予約">設備予約</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-dept">部署</label>
+              <select id="filter-dept">
+                <option value="">すべての部署</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-ack">確認状態</label>
+              <select id="filter-ack">
+                <option value="">すべて</option>
+                <option value="未確認">未確認</option>
+                <option value="確認済">確認済</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="list-header">
+          <span class="list-count" id="list-count">表示中：0件</span>
+        </div>
+        <div class="record-list" id="portal-list"></div>
+      </section>
+
+      <!-- Tab 2: 新規投稿・設備予約 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規の掲示・回覧・設備予約を登録</h2>
+              <p class="card-subtitle">
+                全社連絡・確認必須の回覧・会議室や社用車の予約をまとめて登録します
+              </p>
+            </div>
+          </div>
+          <form id="portal-form" class="form-grid">
+            <input type="hidden" id="edit-id" />
+            <div class="field-group">
+              <label class="field-label" for="f-kind">種別<span class="req">*</span></label>
+              <select id="f-kind" required>
+                <option value="掲示板">掲示板（お知らせ）</option>
+                <option value="回覧板">回覧板（確認必須）</option>
+                <option value="設備予約">設備予約（会議室・社用車）</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="f-dept">発信部署<span class="req">*</span></label>
+              <select id="f-dept" required></select>
+            </div>
+            <div class="field-group field-full">
+              <label class="field-label" for="f-title"
+                >件名・予約タイトル<span class="req">*</span></label
+              >
+              <input
+                type="text"
+                id="f-title"
+                required
+                placeholder="例：【必読】年末年始の休業日程と緊急連絡体制のご案内"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="f-author"
+                >発信者・予約者<span class="req">*</span></label
+              >
+              <input type="text" id="f-author" required placeholder="例：総務部 井上" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="f-priority">重要度</label>
+              <select id="f-priority">
+                <option value="重要">重要</option>
+                <option value="通常" selected>通常</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="f-facility">対象設備（設備予約時）</label>
+              <select id="f-facility">
+                <option value="">指定なし</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="f-date">日付・利用日時メモ</label>
+              <input type="text" id="f-date" placeholder="例：2026-12-10 14:00〜16:00" />
+            </div>
+            <div class="field-group field-full">
+              <label class="field-label" for="f-body">本文・連絡事項</label>
+              <textarea
+                id="f-body"
+                placeholder="例：12/29〜1/4は休業となります。各部署の引き継ぎ表を12/25までに共有してください。"
+              ></textarea>
+            </div>
+            <div class="field-full btn-row">
+              <button type="submit" class="btn btn-primary">💾 ポータルへ保存</button>
+              <button type="button" class="btn" id="form-cancel-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: 設備マスタ・部署設定 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">会議室・社用車・共有設備マスタ</h2>
+                <p class="card-subtitle">設備予約の対象となる社内リソースを追加・削除できます</p>
+              </div>
+            </div>
+            <div class="master-list" id="facility-master-list"></div>
+            <form id="facility-master-form" class="master-form">
+              <div class="master-form-row-2">
+                <div class="field-group">
+                  <label class="field-label" for="m-fac-name">設備名</label>
+                  <input type="text" id="m-fac-name" required placeholder="例：第2会議室（6名）" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="m-fac-note">場所・備考</label>
+                  <input type="text" id="m-fac-note" placeholder="例：3F東側・モニター有" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">＋ 設備を追加</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">部署・カテゴリマスタ</h2>
+                <p class="card-subtitle">掲示板や回覧板の発信部署を管理できます</p>
+              </div>
+            </div>
+            <div class="master-list" id="dept-master-list"></div>
+            <form id="dept-master-form" class="master-form">
+              <div class="field-group">
+                <label class="field-label" for="m-dept-name">部署名</label>
+                <input
+                  type="text"
+                  id="m-dept-name"
+                  required
+                  placeholder="例：カスタマーサクセス部"
+                />
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">＋ 部署を追加</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>📤 CSVエクスポート（Excel対応）</h3>
+            <p>
+              掲示板・回覧板・設備予約の一覧をBOM付きUTF-8のCSVファイルでダウンロードします。総務台帳や監査記録の保管に使えます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>💾 JSONバックアップ・復元</h3>
+            <p>設備マスタ・部署設定を含む全ポータルデータをJSON形式で保存・復元できます。</p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">
+                JSONを書き出す
+              </button>
+              <button type="button" class="btn btn-sm" id="import-json-btn">JSONから復元</button>
+              <input type="file" id="import-json-file" accept=".json" class="file-input-hidden" />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>🔄 サンプルデータへ初期化</h3>
+            <p>
+              ブラウザ内の編集内容を消去し、最初のサンプルデータへ戻します。実行前に確認ダイアログが表示されます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-danger btn-sm" id="reset-data-btn">
+                初期サンプルに戻す
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/garoon-ai-jisaku-daitai">← 検証記事へ戻る</a>
+          <a href="/static/code-request/#app=garoon">▶ ソースコードを無料で受け取る</a>
+          <a href="/app-kaihatsu">法人向け本番化のご相談</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本アプリはサイボウズ
+          Garoon代替の動作体験版です。データはすべてお使いのブラウザ内（localStorage）にのみ保存され、外部サーバーへ送信されません。
+        </p>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>スマホ対応・現場報告＆日報アプリ台帳｜Glide代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Glide代替として使えるスマホ対応・現場報告＆日報アプリ台帳のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Glide代替・無料体験版</span>
+          <h1 class="brand-title">スマホ対応・現場報告＆日報アプリ台帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 現場報告を投稿
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中（外部送信なし）</span>
+        <span class="storage-meta" id="storage-meta">最終更新：--</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        現場スタッフ複数名からのリアルタイム写真送信や管理者通知など本番化にはクラウドDB接続が必要です。
+        スマホ日報UIの検証や自作のたたき台としてご活用ください（自己責任・個別サポート対象外）。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="reports" aria-selected="true">
+          📱 現場日報・報告一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ➕ 現場報告・日報を投稿
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          🏗️ 現場マスタ・スタッフ設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 現場日報・報告一覧 -->
+      <section class="tab-panel" id="panel-reports" data-panel="reports">
+        <div class="kpi-grid" aria-label="報告サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総報告件数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">確認・承認済</div>
+            <div class="kpi-value is-primary" id="kpi-approved">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">要対応・引き継ぎ</div>
+            <div class="kpi-value is-warning" id="kpi-alert">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">稼働工数合計</div>
+            <div class="kpi-value is-accent" id="kpi-hours">0h</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">現場・スタッフ・状態フィルタ</h2>
+              <p class="card-subtitle">外出先でもスマホ1画面で現場ごとの進捗を確認できます</p>
+            </div>
+            <button type="button" class="btn btn-sm" id="reset-filter-btn">絞り込み解除</button>
+          </div>
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-q">キーワード検索</label>
+              <input type="text" id="filter-q" placeholder="作業内容・引き継ぎメモで検索..." />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-site">現場・店舗</label>
+              <select id="filter-site">
+                <option value="">すべての現場</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-staff">報告スタッフ</label>
+              <select id="filter-staff">
+                <option value="">すべてのスタッフ</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-status">確認ステータス</label>
+              <select id="filter-status">
+                <option value="">すべて</option>
+                <option value="未確認">未確認</option>
+                <option value="要対応">要対応</option>
+                <option value="承認済">承認済</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="list-header">
+          <span class="list-count" id="list-count">表示中：0件</span>
+        </div>
+        <div class="record-list" id="report-list"></div>
+      </section>
+
+      <!-- Tab 2: 現場報告・日報を投稿 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規の現場報告・日報を投稿</h2>
+              <p class="card-subtitle">現場からスマホで30秒入力を想定したフォームです</p>
+            </div>
+          </div>
+          <form id="report-form" class="form-grid">
+            <input type="hidden" id="edit-id" />
+            <div class="field-group">
+              <label class="field-label" for="f-date">報告日<span class="req">*</span></label>
+              <input type="date" id="f-date" required />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="f-site">現場・店舗<span class="req">*</span></label>
+              <select id="f-site" required></select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="f-staff"
+                >報告スタッフ<span class="req">*</span></label
+              >
+              <select id="f-staff" required></select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="f-hours">稼働時間（時間）</label>
+              <input type="number" id="f-hours" min="0" max="24" step="0.5" value="7.5" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="f-weather">現場状況・区分</label>
+              <select id="f-weather">
+                <option value="順調">順調（予定通り）</option>
+                <option value="軽微な遅延">軽微な遅延あり</option>
+                <option value="部材不足">部材・備品不足</option>
+                <option value="顧客要望あり">顧客要望・追加工事</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="f-status">確認ステータス</label>
+              <select id="f-status">
+                <option value="未確認">未確認</option>
+                <option value="要対応">要対応</option>
+                <option value="承認済">承認済</option>
+              </select>
+            </div>
+            <div class="field-group field-full">
+              <label class="field-label" for="f-summary"
+                >本日の作業内容<span class="req">*</span></label
+              >
+              <input
+                type="text"
+                id="f-summary"
+                required
+                placeholder="例：2F空調配管の保温材施工・試運転チェック完了"
+              />
+            </div>
+            <div class="field-group field-full">
+              <label class="field-label" for="f-handover">引き継ぎ・注意点・写真メモ</label>
+              <textarea
+                id="f-handover"
+                placeholder="例：明朝の搬入は北側駐車場を使用。脚立2台を現地保管済。"
+              ></textarea>
+            </div>
+            <div class="field-full btn-row">
+              <button type="submit" class="btn btn-primary">💾 報告を保存</button>
+              <button type="button" class="btn" id="form-cancel-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: 現場マスタ・スタッフ設定 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">現場・店舗マスタ</h2>
+                <p class="card-subtitle">報告対象となる現場・支店を追加・削除できます</p>
+              </div>
+            </div>
+            <div class="master-list" id="site-master-list"></div>
+            <form id="site-master-form" class="master-form">
+              <div class="field-group">
+                <label class="field-label" for="m-site-name">現場・店舗名</label>
+                <input
+                  type="text"
+                  id="m-site-name"
+                  required
+                  placeholder="例：渋谷センタービル改修現場"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="m-site-area">エリア・住所メモ</label>
+                <input type="text" id="m-site-area" placeholder="例：東京都渋谷区" />
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">＋ 現場を追加</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">スタッフマスタ</h2>
+                <p class="card-subtitle">日報を提出する現場メンバーを管理します</p>
+              </div>
+            </div>
+            <div class="master-list" id="staff-master-list"></div>
+            <form id="staff-master-form" class="master-form">
+              <div class="master-form-row-2">
+                <div class="field-group">
+                  <label class="field-label" for="m-staff-name">氏名</label>
+                  <input type="text" id="m-staff-name" required placeholder="例：小林 誠" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="m-staff-role">担当区分</label>
+                  <input type="text" id="m-staff-role" placeholder="例：施工管理" />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm">＋ スタッフを追加</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>📤 CSVエクスポート（Excel対応）</h3>
+            <p>
+              現場日報・報告データをBOM付きUTF-8のCSVで書き出します。月次の勤怠集計や元請提出用の台帳作成にそのまま使えます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>💾 JSONバックアップ・復元</h3>
+            <p>現場マスタ・スタッフマスタを含む全データをJSON形式でバックアップ・復元できます。</p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">
+                JSONを書き出す
+              </button>
+              <button type="button" class="btn btn-sm" id="import-json-btn">JSONから復元</button>
+              <input type="file" id="import-json-file" accept=".json" class="file-input-hidden" />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>🔄 サンプルデータへ初期化</h3>
+            <p>
+              ブラウザ内の編集内容を消去し、最初のサンプルデータに戻します。実行前に確認ダイアログが表示されます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-danger btn-sm" id="reset-data-btn">
+                初期サンプルに戻す
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/glide-ai-jisaku-daitai">← 検証記事へ戻る</a>
+          <a href="/static/code-request/#app=glide">▶ ソースコードを無料で受け取る</a>
+          <a href="/app-kaihatsu">法人向け本番化のご相談</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本アプリはGlide代替の動作体験版です。データはすべてお使いのブラウザ内（localStorage）にのみ保存され、外部サーバーへ送信されません。
+        </p>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>契約書保管・自動更新チェック管理表｜ConPass代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ConPass代替として使える契約書保管・自動更新チェック管理表のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">ConPass代替・無料体験版</span>
+          <h1 class="brand-title">契約書保管・自動更新チェック管理表</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ➕ 契約書を台帳登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中</span>
+        <span id="summary-amount-label">年間契約総額：0円</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ送信されません。紙原本の外部倉庫保管やPDFのAI自動OCR抽出は対象外ですが、中小企業の紙・電子契約の一元台帳と自動更新チェックのたたき台としてご活用いただけます。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          🗂️ 契約書保管一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ➕ 台帳メタデータ登録
+        </button>
+        <button type="button" class="tab-btn" data-tab="renewal" aria-selected="false">
+          🔔 自動更新チェック
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">保管契約数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">自動更新あり</div>
+            <div class="kpi-value is-accent" id="kpi-auto">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">解約通知期限45日以内</div>
+            <div class="kpi-value is-danger" id="kpi-urgent">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">紙原本／電子締結</div>
+            <div class="kpi-value is-primary" id="kpi-format">0 / 0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">紙・電子 契約書の一元保管台帳</h2>
+              <p class="card-subtitle">
+                管理番号・相手先・紙/電子区分・保管場所・解約通知締切を横断検索できます。
+              </p>
+            </div>
+          </div>
+          <div class="toolbar">
+            <input
+              type="search"
+              id="search-input"
+              class="input"
+              placeholder="管理番号・契約名・相手先・保管場所で検索..."
+            />
+            <select id="filter-format" class="select" aria-label="媒体絞り込み">
+              <option value="all">紙・電子すべて</option>
+              <option value="電子契約">電子契約</option>
+              <option value="紙原本">紙原本</option>
+            </select>
+            <select id="filter-auto" class="select" aria-label="自動更新絞り込み">
+              <option value="all">自動更新すべて</option>
+              <option value="あり">自動更新あり</option>
+              <option value="なし">自動更新なし</option>
+            </select>
+          </div>
+          <div class="item-list" id="vault-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">契約書メタデータの新規登録</h2>
+              <p class="card-subtitle">
+                満了日と「解約通知期限（○日前）」を入れると、自動更新チェック画面で締切日を自動計算します。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="cancel-edit-btn">
+              編集キャンセル
+            </button>
+          </div>
+          <form id="vault-form" class="form-grid">
+            <input type="hidden" id="f-id" />
+            <div class="field">
+              <label for="f-code">管理番号 *</label>
+              <input
+                type="text"
+                id="f-code"
+                class="input"
+                required
+                placeholder="例：CNT-2026-006"
+              />
+            </div>
+            <div class="field">
+              <label for="f-title">契約書名 *</label>
+              <input
+                type="text"
+                id="f-title"
+                class="input"
+                required
+                placeholder="例：本社オフィス定期建物賃貸借契約書"
+              />
+            </div>
+            <div class="field">
+              <label for="f-partner">相手先名 *</label>
+              <input
+                type="text"
+                id="f-partner"
+                class="input"
+                required
+                placeholder="例：〇〇不動産株式会社"
+              />
+            </div>
+            <div class="field">
+              <label for="f-format">締結媒体</label>
+              <select id="f-format" class="select">
+                <option value="電子契約">電子契約（GMOサイン／クラウドサイン等）</option>
+                <option value="紙原本">紙原本（押印・製本）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-dept">担当部署・責任者 *</label>
+              <input
+                type="text"
+                id="f-dept"
+                class="input"
+                required
+                placeholder="例：総務部・山田"
+              />
+            </div>
+            <div class="field">
+              <label for="f-annual-cost">年間契約金額（円・概算）</label>
+              <input type="number" id="f-annual-cost" class="input" min="0" step="1000" value="0" />
+            </div>
+            <div class="field">
+              <label for="f-end-date">契約満了日 *</label>
+              <input type="date" id="f-end-date" class="input" required />
+            </div>
+            <div class="field">
+              <label for="f-auto">自動更新条項</label>
+              <select id="f-auto" class="select">
+                <option value="あり">あり</option>
+                <option value="なし">なし</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-notice-days">解約通知期限（満了の何日前まで）</label>
+              <input type="number" id="f-notice-days" class="input" min="0" max="365" value="30" />
+            </div>
+            <div class="field">
+              <label for="f-location">保管場所（キャビネット番号／Drive等）*</label>
+              <input
+                type="text"
+                id="f-location"
+                class="input"
+                required
+                placeholder="例：金庫ファイルB-3／Google Drive"
+              />
+            </div>
+            <div class="field full">
+              <label for="f-memo">特約・更新条件メモ</label>
+              <textarea
+                id="f-memo"
+                class="textarea"
+                placeholder="例：解約予告は書面にて3ヶ月前まで。賃料改定協議条項あり。"
+              ></textarea>
+            </div>
+            <div class="field full btn-row">
+              <button type="submit" class="btn btn-primary">💾 台帳に保存</button>
+              <button type="button" class="btn" id="reset-form-btn">入力クリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section class="tab-panel hidden" id="panel-renewal" data-panel="renewal">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🔔 自動更新チェック＆解約通知締切ボード</h2>
+              <p class="card-subtitle">
+                「気づいたら1年自動更新されていた」を防ぐため、解約通知の締切日が近い順に並べて確認ステータスを切り替えられます。
+              </p>
+            </div>
+          </div>
+          <div class="item-list" id="renewal-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・バックアップ</h2>
+              <p class="card-subtitle">
+                電子帳簿保存法向けの検索台帳CSV出力やJSONバックアップ・復元をローカル完結で行えます。
+              </p>
+            </div>
+          </div>
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>📊 Excel対応 CSVエクスポート</h3>
+              <p>
+                管理番号・相手先・満了日・解約通知締切・保管場所をUTF-8（BOM付）CSVで出力します。
+              </p>
+              <button type="button" class="btn btn-primary" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>💾 JSONバックアップ出力</h3>
+              <p>全契約メタデータと更新確認ステータスをJSONで保存します。</p>
+              <button type="button" class="btn btn-accent" id="export-json-btn">
+                JSONを書き出す
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>📂 JSONバックアップから復元</h3>
+              <p>保存したJSONファイルを読み込んで台帳を復元します。</p>
+              <input
+                type="file"
+                id="import-json-input"
+                accept=".json,application/json"
+                class="input"
+              />
+            </div>
+            <div class="data-box">
+              <h3>🔄 サンプル復元・初期化</h3>
+              <p>サンプル契約データへ戻すか、台帳を空にします。</p>
+              <div class="btn-row">
+                <button type="button" class="btn" id="restore-sample-btn">サンプルに戻す</button>
+                <button type="button" class="btn btn-danger" id="clear-all-btn">
+                  全データを初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

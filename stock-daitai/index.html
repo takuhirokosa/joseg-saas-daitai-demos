@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案件別ノート＆タスク一元管理ボード｜Stock代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Stock代替として使える案件別ノート＆タスク一元管理ボードのブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Stock代替・無料体験版</span>
+          <h1 class="brand-title">案件別ノート＆タスク一元管理ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ ノート＆タスク登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text">保存先：ブラウザ内（localStorage）に自動保存中</span>
+        <span class="storage-status-text" id="last-saved-text"
+          >外部送信なし・ノート＋タスク一体型</span
+        >
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ送信されません。
+        複数人でのリアルタイム共同編集・メール転送取り込み・チャット通知の本番運用にはクラウドDB接続が必要です。案件ノートとタスクを一元化する設計テストや自作のたたき台としてご活用ください。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          一覧・検索
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          新規登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          マスタ・設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          データ管理
+        </button>
+      </nav>
+
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">案件フォルダ数</div>
+            <div class="kpi-value is-accent" id="kpi-folders">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ノート総数</div>
+            <div class="kpi-value" id="kpi-notes">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未完了タスク</div>
+            <div class="kpi-value is-warning" id="kpi-open-tasks">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">完了済みタスク</div>
+            <div class="kpi-value is-primary" id="kpi-done-tasks">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">案件別ノート＆紐づきタスク一覧</h2>
+              <p class="card-sub">
+                チャットで流れがちな議事メモとToDoを、案件フォルダ単位で1画面にまとめます。
+              </p>
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <input
+              type="text"
+              id="filter-query"
+              placeholder="キーワード検索（ノート・タスク・担当者）"
+              aria-label="キーワード検索"
+            />
+            <select id="filter-folder" aria-label="案件フォルダ絞り込み">
+              <option value="">すべての案件フォルダ</option>
+            </select>
+            <select id="filter-task-state" aria-label="タスク状態絞り込み">
+              <option value="">すべてのノート</option>
+              <option value="open">未完了タスクあり</option>
+              <option value="done">全タスク完了</option>
+            </select>
+          </div>
+
+          <div class="note-list" id="note-list"></div>
+        </div>
+      </section>
+
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規ノート＆タスクを登録</h2>
+              <p class="card-sub">ノートの本文と、それに紐づくToDoタスクをセットで管理できます。</p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="form-cancel-edit">
+              編集キャンセル
+            </button>
+          </div>
+
+          <form id="note-form">
+            <input type="hidden" id="edit-id" />
+            <div class="form-grid">
+              <div class="form-group full">
+                <label for="f-title">ノートタイトル（必須）</label>
+                <input
+                  type="text"
+                  id="f-title"
+                  required
+                  placeholder="例：A社Webサイト刷新 キックオフ議事録＆初動タスク"
+                />
+              </div>
+              <div class="form-group">
+                <label for="f-folder">案件フォルダ</label>
+                <select id="f-folder"></select>
+              </div>
+              <div class="form-group">
+                <label for="f-owner">主担当メンバー</label>
+                <select id="f-owner"></select>
+              </div>
+              <div class="form-group">
+                <label for="f-priority">重要度</label>
+                <select id="f-priority">
+                  <option value="通常">通常</option>
+                  <option value="重要">重要</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label for="f-body">ノート本文（議事内容・共有事項）</label>
+                <textarea
+                  id="f-body"
+                  placeholder="決定事項・前提条件・顧客からの要望などを記録してください。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="card-header" style="margin-top: 14px">
+              <div>
+                <h3 class="card-title">紐づくタスク（ToDo）</h3>
+                <p class="card-sub">担当者・期限付きで必要なタスクを追加できます。</p>
+              </div>
+              <button type="button" class="btn btn-sm" id="add-task-btn">＋ タスクを追加</button>
+            </div>
+
+            <div class="task-editor-list" id="task-editor-list"></div>
+
+            <div class="btn-row" style="margin-top: 14px">
+              <button type="submit" class="btn btn-primary">ノート＆タスクを保存</button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <h2 class="card-title">案件フォルダマスタ</h2>
+            <p class="card-sub">顧客別・プロジェクト別にフォルダを追加・削除できます。</p>
+            <div class="btn-row" style="margin-top: 10px">
+              <input
+                type="text"
+                id="new-folder-input"
+                placeholder="新しい案件フォルダ（例：D社 保守案件）"
+                style="flex: 1"
+              />
+              <button type="button" class="btn btn-primary btn-sm" id="add-folder-btn">追加</button>
+            </div>
+            <div class="chip-list" id="folder-chip-list"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">チームメンバーマスタ</h2>
+            <p class="card-sub">ノートやタスクの担当者候補を管理します。</p>
+            <div class="btn-row" style="margin-top: 10px">
+              <input
+                type="text"
+                id="new-member-input"
+                placeholder="新しいメンバー名（例：小林）"
+                style="flex: 1"
+              />
+              <button type="button" class="btn btn-primary btn-sm" id="add-member-btn">追加</button>
+            </div>
+            <div class="chip-list" id="member-chip-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理（CSV・JSON出力／復元／初期化）</h2>
+              <p class="card-sub">案件ノートとタスク進捗を一括で書き出し・復元できます。</p>
+            </div>
+          </div>
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>CSVエクスポート</h3>
+              <p>案件ノートと未完了タスク件数をExcel対応CSVで書き出します。</p>
+              <button type="button" class="btn btn-primary btn-sm" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>JSONバックアップ出力</h3>
+              <p>ノート・タスク・フォルダの全データをJSON保存します。</p>
+              <button type="button" class="btn btn-primary btn-sm" id="export-json-btn">
+                JSONをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>JSONバックアップ復元</h3>
+              <p>保存しておいたJSONファイルから状態を復元します。</p>
+              <input type="file" id="import-json-input" accept="application/json" class="hidden" />
+              <button type="button" class="btn btn-sm" id="import-json-btn">
+                JSONを選択して復元
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>サンプルデータへ初期化</h3>
+              <p>入力データをリセットして初期サンプル状態に戻します。</p>
+              <button type="button" class="btn btn-danger btn-sm" id="reset-sample-btn">
+                サンプル状態に戻す
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

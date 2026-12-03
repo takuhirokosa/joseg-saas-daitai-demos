@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>スタッフシフト希望収集＆割当管理表｜Airシフト代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Airシフト代替として使えるスタッフシフト希望収集＆割当管理表のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Airシフト代替・無料体験版</span>
+          <h1 class="brand-title">スタッフシフト希望収集＆割当管理表</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ シフト希望・割当を追加
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中・外部送信なし</span>
+        <span id="last-saved-label">自動保存ON</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        店舗・飲食・小売のスタッフ10名未満の現場で「シフト希望の整理・確定・概算人件費の把握」を1画面でテストできるたたき台です。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list">🗓️ シフト割当一覧</button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ シフト登録・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">👥 スタッフ・時給設定</button>
+        <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+      </nav>
+
+      <!-- Tab 1 -->
+      <section class="tab-panel" id="panel-list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">確定シフト件数</div>
+            <div class="kpi-value is-primary" id="kpi-confirmed">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未確定（希望提出）</div>
+            <div class="kpi-value is-warning" id="kpi-pending">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">合計予定時間</div>
+            <div class="kpi-value is-accent" id="kpi-hours">0.0h</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">概算人件費</div>
+            <div class="kpi-value" id="kpi-cost">¥0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">シフト希望・割当一覧</h2>
+              <p class="card-sub">
+                「確定する」ボタンで希望提出から割当確定へワンクリック切替できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input
+              type="text"
+              id="filter-search"
+              placeholder="🔍 スタッフ名・ポジション・日付・メモで検索..."
+            />
+            <select id="filter-position" aria-label="ポジション絞り込み">
+              <option value="">すべてのポジション</option>
+              <option value="ホール">ホール</option>
+              <option value="キッチン">キッチン</option>
+              <option value="レジ・受付">レジ・受付</option>
+              <option value="店長・管理">店長・管理</option>
+            </select>
+            <select id="filter-status" aria-label="状態絞り込み">
+              <option value="">すべての状態</option>
+              <option value="希望提出">希望提出</option>
+              <option value="確定済">確定済</option>
+              <option value="調整依頼">調整依頼</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>勤務日</th>
+                  <th>時間帯（実働）</th>
+                  <th>スタッフ・ポジション</th>
+                  <th>概算人件費</th>
+                  <th>状態</th>
+                  <th>備考・連絡メモ</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="list-tbody"></tbody>
+            </table>
+          </div>
+          <div class="mobile-cards" id="list-mobile"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section class="tab-panel hidden" id="panel-form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-title">シフト希望・割当の登録</h2>
+              <p class="card-sub">出勤・退勤・休憩時間から実働時間と概算人件費を自動計算します。</p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="form-cancel-edit">
+              新規登録に戻る
+            </button>
+          </div>
+
+          <form id="shift-form">
+            <input type="hidden" id="f-id" />
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="f-date">勤務日 *</label>
+                <input type="date" id="f-date" required />
+              </div>
+              <div class="form-group">
+                <label for="f-staff">スタッフ *</label>
+                <select id="f-staff" required></select>
+              </div>
+              <div class="form-group">
+                <label for="f-start">開始時刻 *</label>
+                <input type="time" id="f-start" required />
+              </div>
+              <div class="form-group">
+                <label for="f-end">終了時刻 *</label>
+                <input type="time" id="f-end" required />
+              </div>
+              <div class="form-group">
+                <label for="f-break">休憩時間（分）</label>
+                <input type="number" id="f-break" min="0" step="15" value="0" />
+              </div>
+              <div class="form-group">
+                <label for="f-position">担当ポジション</label>
+                <select id="f-position">
+                  <option value="ホール">ホール</option>
+                  <option value="キッチン">キッチン</option>
+                  <option value="レジ・受付">レジ・受付</option>
+                  <option value="店長・管理">店長・管理</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="f-status">ステータス</label>
+                <select id="f-status">
+                  <option value="希望提出">希望提出</option>
+                  <option value="確定済">確定済</option>
+                  <option value="調整依頼">調整依頼</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label for="f-memo">連絡メモ（遅刻早退の相談・ヘルプ可否など）</label>
+                <textarea
+                  id="f-memo"
+                  placeholder="例：18時以降も延長可能です。ランチピーク中心に入れます。"
+                ></textarea>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-top: 14px">
+              <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                💾 シフトを保存
+              </button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section class="tab-panel hidden" id="panel-master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">スタッフ・時給マスタ</h2>
+                <p class="card-sub">スタッフ名・主ポジション・時給（円）を管理します。</p>
+              </div>
+            </div>
+            <ul class="master-list" id="staff-list"></ul>
+            <div class="master-add-row">
+              <input type="text" id="new-staff-name" placeholder="スタッフ名（例：森本 蓮）" />
+              <input type="text" id="new-staff-role" placeholder="主担当（例：ホール）" />
+              <input type="number" id="new-staff-wage" placeholder="時給" value="1250" min="900" />
+              <button type="button" class="btn btn-primary btn-sm" id="add-staff-btn">追加</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">店舗の標準シフト枠メモ</h2>
+                <p class="card-sub">よく使う勤務パターンを登録しておけます。</p>
+              </div>
+            </div>
+            <ul class="master-list" id="pattern-list"></ul>
+            <div class="master-add-row">
+              <input
+                type="text"
+                id="new-pattern-name"
+                placeholder="例：遅番（17:00〜22:00 / 休憩なし）"
+              />
+              <button type="button" class="btn btn-primary btn-sm" id="add-pattern-btn">
+                追加
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section class="tab-panel hidden" id="panel-data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・バックアップ</h2>
+              <p class="card-sub">
+                シフト表のCSV出力、JSONバックアップ・復元、サンプルデータ初期化に対応しています。
+              </p>
+            </div>
+          </div>
+          <div class="data-actions-grid">
+            <div class="action-box">
+              <h3>📄 CSVファイル出力（Excel対応）</h3>
+              <p>シフト割当と概算人件費の一覧をUTF-8（BOM付き）CSVでダウンロードします。</p>
+              <button type="button" class="btn btn-primary btn-sm" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="action-box">
+              <h3>💾 JSONバックアップ保存</h3>
+              <p>スタッフ時給マスタを含む全データをJSONで保存します。</p>
+              <button type="button" class="btn btn-sm" id="export-json-btn">
+                JSONバックアップを保存
+              </button>
+            </div>
+            <div class="action-box">
+              <h3>📂 JSONバックアップ復元</h3>
+              <p>保存済みのJSONファイルを読み込んで復元します。</p>
+              <input type="file" id="import-json-file" accept=".json" />
+            </div>
+            <div class="action-box">
+              <h3>🔄 サンプルデータに初期化</h3>
+              <p>現在のデータをリセットし、初期サンプルシフトへ戻します。</p>
+              <button type="button" class="btn btn-danger btn-sm" id="reset-sample-btn">
+                サンプルデータへ戻す
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>社内PC・IT機器＆SaaSアカウント棚卸し台帳｜ジョーシス代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ジョーシス（Josys）代替として使える社内PC・IT機器＆SaaSアカウント棚卸し台帳のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">ジョーシス代替・無料体験版</span>
+          <h1 class="brand-title">社内PC・IT機器＆SaaSアカウント棚卸し台帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ➕ 機器・アカウント登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中</span>
+        <span id="saas-monthly-bar">SaaS月額合計：0円</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、資産情報やアカウント情報は外部へ送信されません。APIによる各SaaSの自動アカウント削除やPCキッティング代行は対象外ですが、5〜30名規模の情シス兼務担当者が使うPC・SaaS棚卸し台帳のたたき台としてご活用いただけます。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="devices" aria-selected="true">
+          💻 IT機器・PC台帳
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ➕ 機器・SaaS登録
+        </button>
+        <button type="button" class="tab-btn" data-tab="saas" aria-selected="false">
+          🔑 SaaS棚卸し＆退職回収
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1 -->
+      <section class="tab-panel" id="panel-devices" data-panel="devices">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">管理IT機器数</div>
+            <div class="kpi-value" id="kpi-devices">0台</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">社員へ貸与中</div>
+            <div class="kpi-value is-primary" id="kpi-assigned">0台</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未回収・要確認</div>
+            <div class="kpi-value is-danger" id="kpi-alert">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">SaaS月額合計</div>
+            <div class="kpi-value is-accent" id="kpi-saas-cost">0円</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">社内PC・スマホ・IT機器一覧</h2>
+              <p class="card-subtitle">
+                資産番号・機種・シリアル・利用者・棚卸し確認日を一元管理し、所在不明PCを防ぎます。
+              </p>
+            </div>
+          </div>
+          <div class="toolbar">
+            <input
+              type="search"
+              id="device-search"
+              class="input"
+              placeholder="資産番号・機種・利用者・シリアルで検索..."
+            />
+            <select id="device-status-filter" class="select" aria-label="状態絞り込み">
+              <option value="all">全ステータス</option>
+              <option value="貸与中">貸与中</option>
+              <option value="在庫・予備">在庫・予備</option>
+              <option value="返却待ち">返却待ち</option>
+              <option value="故障・廃棄済">故障・廃棄済</option>
+            </select>
+            <select id="device-cat-filter" class="select" aria-label="カテゴリ絞り込み">
+              <option value="all">全カテゴリ</option>
+              <option value="ノートPC">ノートPC</option>
+              <option value="社用スマホ">社用スマホ</option>
+              <option value="モニター・周辺機器">モニター・周辺機器</option>
+            </select>
+          </div>
+          <div class="item-list" id="device-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="device-form-title">💻 IT機器の登録・編集</h2>
+              <p class="card-subtitle">
+                購入日や保証期限、現在の利用者を入力して管理台帳へ追加します。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="cancel-device-edit">
+              編集キャンセル
+            </button>
+          </div>
+          <form id="device-form" class="form-grid">
+            <input type="hidden" id="d-id" />
+            <div class="field">
+              <label for="d-asset">資産番号 *</label>
+              <input
+                type="text"
+                id="d-asset"
+                class="input"
+                required
+                placeholder="例：PC-2026-009"
+              />
+            </div>
+            <div class="field">
+              <label for="d-model">機種・メーカー *</label>
+              <input
+                type="text"
+                id="d-model"
+                class="input"
+                required
+                placeholder="例：MacBook Air M3 13インチ"
+              />
+            </div>
+            <div class="field">
+              <label for="d-cat">カテゴリ</label>
+              <select id="d-cat" class="select">
+                <option value="ノートPC">ノートPC</option>
+                <option value="社用スマホ">社用スマホ</option>
+                <option value="モニター・周辺機器">モニター・周辺機器</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="d-status">ステータス</label>
+              <select id="d-status" class="select">
+                <option value="貸与中">貸与中</option>
+                <option value="在庫・予備">在庫・予備</option>
+                <option value="返却待ち">返却待ち</option>
+                <option value="故障・廃棄済">故障・廃棄済</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="d-user">利用者（社員名）</label>
+              <input type="text" id="d-user" class="input" placeholder="例：佐藤 花子（営業）" />
+            </div>
+            <div class="field">
+              <label for="d-serial">シリアル番号</label>
+              <input type="text" id="d-serial" class="input" placeholder="例：C02X91ABQ6L4" />
+            </div>
+            <div class="field">
+              <label for="d-purchase">購入日</label>
+              <input type="date" id="d-purchase" class="input" />
+            </div>
+            <div class="field">
+              <label for="d-warranty">保証・リース期限</label>
+              <input type="date" id="d-warranty" class="input" />
+            </div>
+            <div class="field full btn-row">
+              <button type="submit" class="btn btn-primary">💾 IT機器を保存</button>
+              <button type="button" class="btn" id="reset-device-form">クリア</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🔑 SaaSアカウントの新規追加</h2>
+              <p class="card-subtitle">
+                社員に付与したSaaSライセンスと月額単価を記録し、退職時の消し忘れを防ぎます。
+              </p>
+            </div>
+          </div>
+          <form id="saas-form" class="form-grid">
+            <div class="field">
+              <label for="s-service">SaaSサービス名 *</label>
+              <input
+                type="text"
+                id="s-service"
+                class="input"
+                required
+                placeholder="例：Google Workspace / Slack"
+              />
+            </div>
+            <div class="field">
+              <label for="s-user">利用者名 *</label>
+              <input type="text" id="s-user" class="input" required placeholder="例：高橋 健太" />
+            </div>
+            <div class="field">
+              <label for="s-email">ログインID / メール *</label>
+              <input
+                type="text"
+                id="s-email"
+                class="input"
+                required
+                placeholder="例：takahashi@example.co.jp"
+              />
+            </div>
+            <div class="field">
+              <label for="s-cost">月額単価（円）</label>
+              <input type="number" id="s-cost" class="input" min="0" step="100" value="1500" />
+            </div>
+            <div class="field">
+              <label for="s-state">利用状況</label>
+              <select id="s-state" class="select">
+                <option value="稼働中">稼働中</option>
+                <option value="退職・停止待ち">退職・停止待ち</option>
+                <option value="停止済">停止済</option>
+              </select>
+            </div>
+            <div class="field full btn-row">
+              <button type="submit" class="btn btn-primary">💾 SaaSアカウントを追加</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section class="tab-panel hidden" id="panel-saas" data-panel="saas">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">🔑 SaaSアカウント棚卸し＆退職者アカウント回収チェック</h2>
+              <p class="card-subtitle">
+                「退職した社員のIDに毎月課金され続けていた（シャドーIT・幽霊アカウント）」をワンクリックで停止確認できます。
+              </p>
+            </div>
+          </div>
+          <div class="item-list" id="saas-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・バックアップ</h2>
+              <p class="card-subtitle">
+                棚卸し結果をCSVで経理・監査向けに提出したり、JSONで全件バックアップできます。
+              </p>
+            </div>
+          </div>
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>📊 IT機器台帳 CSV出力</h3>
+              <p>PC・スマホの資産一覧をUTF-8（BOM付）CSVでダウンロードします。</p>
+              <button type="button" class="btn btn-primary" id="export-devices-csv">
+                機器CSVを出力
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>📊 SaaSアカウント CSV出力</h3>
+              <p>契約SaaSと月額コスト一覧をCSVでダウンロードします。</p>
+              <button type="button" class="btn btn-primary" id="export-saas-csv">
+                SaaS CSVを出力
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>💾 JSONバックアップ・復元</h3>
+              <p>機器＋SaaSの全データをJSONで保存・復元できます。</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-accent" id="export-json-btn">
+                  JSONを書き出す
+                </button>
+              </div>
+              <input
+                type="file"
+                id="import-json-input"
+                accept=".json,application/json"
+                class="input"
+              />
+            </div>
+            <div class="data-box">
+              <h3>🔄 サンプル復元・初期化</h3>
+              <p>初期サンプルデータに戻すか、全データをクリアします。</p>
+              <div class="btn-row">
+                <button type="button" class="btn" id="restore-sample-btn">サンプルに戻す</button>
+                <button type="button" class="btn btn-danger" id="clear-all-btn">
+                  全データ初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

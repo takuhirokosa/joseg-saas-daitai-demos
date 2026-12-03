@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小規模店舗向け日次売上・簡易在庫メモ台帳｜スマレジ代替・動作体験版</title>
+    <meta
+      name="description"
+      content="スマレジ代替として使える小規模店舗向け日次売上・簡易在庫メモ台帳のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">スマレジ代替・無料体験版</span>
+          <h1 class="brand-title">小規模店舗向け日次売上・簡易在庫メモ台帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 売上を記録する
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中・外部送信なし</span>
+        <span id="last-saved-label">自動保存ON</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        軽減税率・キャッシュレス端末連動・レシート印刷などのPOS本体機能は決済端末や無料POSに残しつつ、「日次売上の集計と簡易在庫アラート」を手元で軽く回すたたき台です。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list">📊 売上・在庫一覧</button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ 売上の記録・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">📦 商品・在庫マスタ</button>
+        <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+      </nav>
+
+      <!-- Tab 1 -->
+      <section class="tab-panel" id="panel-list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">売上合計</div>
+            <div class="kpi-value is-primary" id="kpi-total">¥0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">会計件数</div>
+            <div class="kpi-value" id="kpi-count">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">平均客単価</div>
+            <div class="kpi-value is-accent" id="kpi-avg">¥0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">在庫少アラート</div>
+            <div class="kpi-value is-danger" id="kpi-low">0商品</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">日次売上ログ＆決済別内訳</h2>
+              <p class="card-sub">商品名・決済方法・メモで検索して日次締めを確認できます。</p>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input
+              type="text"
+              id="filter-search"
+              placeholder="🔍 商品名・カテゴリ・日付・メモで検索..."
+            />
+            <select id="filter-pay" aria-label="決済方法絞り込み">
+              <option value="">すべての決済方法</option>
+              <option value="現金">現金</option>
+              <option value="クレジット">クレジット</option>
+              <option value="QR決済">QR決済</option>
+              <option value="電子マネー">電子マネー</option>
+            </select>
+            <select id="filter-category" aria-label="カテゴリ絞り込み">
+              <option value="">すべてのカテゴリ</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>売上日</th>
+                  <th>商品名・カテゴリ</th>
+                  <th>数量×単価</th>
+                  <th>売上金額</th>
+                  <th>決済方法</th>
+                  <th>現在在庫</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="list-tbody"></tbody>
+            </table>
+          </div>
+          <div class="mobile-cards" id="list-mobile"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section class="tab-panel hidden" id="panel-form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-title">日次売上の記録</h2>
+              <p class="card-sub">新規売上を記録すると、対象商品の現在在庫も自動で減算されます。</p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="form-cancel-edit">
+              新規記録に戻る
+            </button>
+          </div>
+
+          <form id="sale-form">
+            <input type="hidden" id="f-id" />
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="f-date">売上日 *</label>
+                <input type="date" id="f-date" required />
+              </div>
+              <div class="form-group">
+                <label for="f-product">商品 *</label>
+                <select id="f-product" required></select>
+              </div>
+              <div class="form-group">
+                <label for="f-qty">数量 *</label>
+                <input type="number" id="f-qty" min="1" value="1" required />
+              </div>
+              <div class="form-group">
+                <label for="f-pay">決済方法</label>
+                <select id="f-pay">
+                  <option value="現金">現金</option>
+                  <option value="クレジット">クレジット</option>
+                  <option value="QR決済">QR決済</option>
+                  <option value="電子マネー">電子マネー</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label for="f-memo">メモ（客層・割引・備考など）</label>
+                <textarea
+                  id="f-memo"
+                  placeholder="例：リピーター様。ギフト包装あり。次回入荷確認。"
+                ></textarea>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-top: 14px">
+              <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                💾 売上を記録する
+              </button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section class="tab-panel hidden" id="panel-master">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">商品・簡易在庫マスタ</h2>
+              <p class="card-sub">
+                発注点（アラート基準）を下回ると赤バッジで表示されます。「+5入荷」で在庫補充も可能です。
+              </p>
+            </div>
+          </div>
+          <ul class="master-list" id="product-list"></ul>
+          <div class="master-add-row">
+            <input
+              type="text"
+              id="new-prod-name"
+              placeholder="商品名（例：自家焙煎ブレンド200g）"
+            />
+            <input type="text" id="new-prod-cat" placeholder="カテゴリ（例：物販）" />
+            <input type="number" id="new-prod-price" placeholder="単価" value="1500" min="0" />
+            <input type="number" id="new-prod-stock" placeholder="在庫" value="10" min="0" />
+            <input type="number" id="new-prod-alert" placeholder="発注点" value="3" min="0" />
+            <button type="button" class="btn btn-primary btn-sm" id="add-prod-btn">商品追加</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section class="tab-panel hidden" id="panel-data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・バックアップ</h2>
+              <p class="card-sub">
+                会計ソフト取込用CSV出力、JSONバックアップ・復元、サンプルデータ初期化ができます。
+              </p>
+            </div>
+          </div>
+          <div class="data-actions-grid">
+            <div class="action-box">
+              <h3>📄 売上CSVファイル出力（Excel対応）</h3>
+              <p>日次売上データをUTF-8（BOM付き）CSVで出力します。</p>
+              <button type="button" class="btn btn-primary btn-sm" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="action-box">
+              <h3>💾 JSONバックアップ保存</h3>
+              <p>商品・在庫マスタを含む全データをJSONファイルで保存します。</p>
+              <button type="button" class="btn btn-sm" id="export-json-btn">
+                JSONバックアップを保存
+              </button>
+            </div>
+            <div class="action-box">
+              <h3>📂 JSONバックアップ復元</h3>
+              <p>保存済みのJSONファイルを読み込み、売上と在庫を復元します。</p>
+              <input type="file" id="import-json-file" accept=".json" />
+            </div>
+            <div class="action-box">
+              <h3>🔄 サンプルデータに初期化</h3>
+              <p>現在のデータをリセットし、初期の小売・カフェ店舗サンプルへ戻します。</p>
+              <button type="button" class="btn btn-danger btn-sm" id="reset-sample-btn">
+                サンプルデータへ戻す
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>タスク・優先度・期限の一元管理ボード（ClickUp代替・体験版）</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">ClickUp 代替・体験版</span>
+          <h1 class="brand-title">タスク・優先度・期限の一元管理ボード</h1>
+        </div>
+        <div class="header-meta">ローカル保存のみ・外部送信なし</div>
+      </div>
+      <nav class="tab-bar" role="tablist" aria-label="メインナビゲーション">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="tab1">
+          📋 タスク一覧・優先度
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab2">
+          ➕ タスク追加・編集
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab3">
+          🗂️ リスト・タグ管理
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab4">
+          ⚙️ データ管理
+        </button>
+      </nav>
+    </header>
+
+    <main class="app-main">
+      <!-- TAB 1: Task List & Priority -->
+      <section id="tab1" class="tab-panel active">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="toolbar card">
+          <div class="filter-group">
+            <select id="filterList" aria-label="リスト絞り込み">
+              <option value="">すべてのリスト</option>
+            </select>
+            <select id="filterPriority" aria-label="優先度絞り込み">
+              <option value="">すべての優先度</option>
+              <option value="緊急">緊急</option>
+              <option value="高">高</option>
+              <option value="中">中</option>
+              <option value="低">低</option>
+            </select>
+            <select id="filterStatus" aria-label="ステータス絞り込み">
+              <option value="">すべてのステータス</option>
+              <option value="未着手">未着手</option>
+              <option value="対応中">対応中</option>
+              <option value="レビュー待ち">レビュー待ち</option>
+              <option value="完了">完了</option>
+            </select>
+            <input
+              type="search"
+              id="filterSearch"
+              placeholder="タスク名・タグ・担当者で検索..."
+              aria-label="キーワード検索"
+            />
+          </div>
+          <button type="button" class="btn btn-primary" id="btnQuickAdd">＋ 新規タスク</button>
+        </div>
+
+        <div id="taskContainer" class="task-list"></div>
+      </section>
+
+      <!-- TAB 2: Add / Edit Task -->
+      <section id="tab2" class="tab-panel">
+        <div class="card">
+          <div class="section-head">
+            <h2 id="formHeading">新規タスクの追加</h2>
+            <button type="button" class="btn btn-ghost hidden" id="btnCancelEdit">
+              編集をキャンセル
+            </button>
+          </div>
+          <form id="taskForm" class="form-grid">
+            <input type="hidden" id="editTaskId" />
+            <div class="form-row">
+              <div class="field">
+                <label for="fList">スペース／リスト <span class="req">必須</span></label>
+                <select id="fList" required></select>
+              </div>
+              <div class="field">
+                <label for="fOwner">担当者 <span class="req">必須</span></label>
+                <input type="text" id="fOwner" required placeholder="例：山田 太郎" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="fTitle">タスク名 <span class="req">必須</span></label>
+              <input
+                type="text"
+                id="fTitle"
+                required
+                placeholder="例：新規見積テンプレートの消費税計算チェック"
+              />
+            </div>
+
+            <div class="form-row form-row-3">
+              <div class="field">
+                <label for="fPriority">優先度</label>
+                <select id="fPriority">
+                  <option value="緊急">緊急</option>
+                  <option value="高">高</option>
+                  <option value="中" selected>中</option>
+                  <option value="低">低</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fStatus">ステータス</label>
+                <select id="fStatus">
+                  <option value="未着手">未着手</option>
+                  <option value="対応中">対応中</option>
+                  <option value="レビュー待ち">レビュー待ち</option>
+                  <option value="完了">完了</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fDue">期限日 <span class="req">必須</span></label>
+                <input type="date" id="fDue" required />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="field">
+                <label for="fTag">タグ</label>
+                <select id="fTag"></select>
+              </div>
+              <div class="field">
+                <label for="fEst">見積時間（時間）</label>
+                <input type="number" id="fEst" min="0" step="0.5" value="2" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="fSubtasks">サブタスク・確認メモ（改行区切り）</label>
+              <textarea
+                id="fSubtasks"
+                rows="3"
+                placeholder="例：&#10;・関係部署へ原案共有&#10;・最終版のPDF書き出し"
+              ></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="btnSaveTask">
+                タスクを保存する
+              </button>
+              <button type="reset" class="btn btn-ghost">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: Lists & Tags -->
+      <section id="tab3" class="tab-panel">
+        <div class="two-col">
+          <div class="card">
+            <h2>スペース／リスト管理</h2>
+            <form id="listForm" class="inline-form">
+              <input
+                type="text"
+                id="newListName"
+                required
+                placeholder="例：カスタマーサポート"
+                aria-label="新しいリスト名"
+              />
+              <input type="color" id="newListColor" value="#6d28d9" aria-label="リスト色" />
+              <button type="submit" class="btn btn-primary">追加</button>
+            </form>
+            <ul id="listManage" class="manage-list"></ul>
+          </div>
+
+          <div class="card">
+            <h2>カスタムタグ管理</h2>
+            <form id="tagForm" class="inline-form">
+              <input
+                type="text"
+                id="newTagName"
+                required
+                placeholder="例：定例・月次"
+                aria-label="新しいタグ名"
+              />
+              <button type="submit" class="btn btn-primary">追加</button>
+            </form>
+            <ul id="tagManage" class="manage-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Data Management -->
+      <section id="tab4" class="tab-panel">
+        <div class="card">
+          <h2>データバックアップ・CSV出力・初期化</h2>
+          <p class="muted-note">
+            すべてのデータはブラウザ内（localStorage）に保存され、外部サーバーへは送信されません。
+          </p>
+          <div class="data-actions-grid">
+            <div class="data-box">
+              <h3>Excel対応 CSV出力</h3>
+              <p>全タスクの優先度・期限・ステータス・見積時間をCSVでダウンロードします。</p>
+              <button type="button" class="btn btn-primary" id="btnExportCsv">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>JSONバックアップ出力</h3>
+              <p>タスク・リスト・タグ設定をまとめてJSONファイルとして保存します。</p>
+              <button type="button" class="btn btn-secondary" id="btnExportJson">
+                JSONを書き出す
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>JSONから復元</h3>
+              <p>保存済みのJSONファイルからデータを一括復元します。</p>
+              <label class="btn btn-secondary">
+                JSONファイルを選択
+                <input type="file" id="inputImportJson" accept=".json" hidden />
+              </label>
+            </div>
+            <div class="data-box">
+              <h3>サンプル再投入・初期化</h3>
+              <p>初期サンプルへ戻すか、全タスクを空にして新規運用を始めます。</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-ghost" id="btnResetSample">
+                  サンプルに戻す
+                </button>
+                <button type="button" class="btn btn-danger" id="btnClearAll">全データ削除</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

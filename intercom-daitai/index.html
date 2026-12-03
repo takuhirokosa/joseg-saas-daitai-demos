@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>顧客サポート受信箱＆FAQナレッジ台帳｜Intercom代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Intercom代替として使える顧客サポート受信箱＆FAQナレッジ台帳のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Intercom代替・無料体験版</span>
+          <h1 class="brand-title">顧客サポート受信箱＆FAQナレッジ台帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 新規問い合わせを登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          💾 保存先：ブラウザ内（localStorage）に自動保存中・外部送信なし
+        </span>
+        <span class="storage-count" id="storage-count">読み込み中...</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        Webチャットウィジェットの自動受信や複数拠点でのリアルタイム同期など本番化にはクラウドDB接続が必要です。社内台帳の検証・改造のたたき台としてご活用ください。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          📥 受信箱・一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ✏️ 登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          📚 FAQナレッジ
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 一覧・検索 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="サポートサマリー">
+          <div class="kpi-card">
+            <span class="kpi-label">総問い合わせ</span>
+            <strong class="kpi-value" id="kpi-total">0</strong>
+          </div>
+          <div class="kpi-card kpi-danger">
+            <span class="kpi-label">未対応</span>
+            <strong class="kpi-value" id="kpi-open">0</strong>
+          </div>
+          <div class="kpi-card kpi-warning">
+            <span class="kpi-label">対応中・待ち</span>
+            <strong class="kpi-value" id="kpi-progress">0</strong>
+          </div>
+          <div class="kpi-card kpi-success">
+            <span class="kpi-label">解決済</span>
+            <strong class="kpi-value" id="kpi-closed">0</strong>
+          </div>
+        </div>
+
+        <div class="card filter-card">
+          <div class="filter-grid">
+            <div class="field">
+              <label for="filter-keyword">キーワード検索</label>
+              <input
+                type="search"
+                id="filter-keyword"
+                placeholder="会社名・顧客名・件名・内容で検索"
+              />
+            </div>
+            <div class="field">
+              <label for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="">すべて</option>
+                <option value="未対応">未対応</option>
+                <option value="対応中">対応中</option>
+                <option value="顧客返信待ち">顧客返信待ち</option>
+                <option value="解決済">解決済</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="filter-channel">チャネル</label>
+              <select id="filter-channel">
+                <option value="">すべて</option>
+                <option value="Webチャット">Webチャット</option>
+                <option value="メール">メール</option>
+                <option value="問い合わせフォーム">問い合わせフォーム</option>
+                <option value="電話メモ">電話メモ</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="filter-assignee">担当者</label>
+              <select id="filter-assignee">
+                <option value="">すべて</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="list-meta">
+          <span id="list-result-count">0件表示</span>
+          <button type="button" class="btn btn-sm" id="clear-filter-btn">条件をクリア</button>
+        </div>
+
+        <div id="inbox-list" class="record-list"></div>
+      </section>
+
+      <!-- Tab 2: 新規登録・編集 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="form-heading">新規問い合わせの登録</h2>
+            <button type="button" class="btn btn-sm hidden" id="form-cancel-edit-btn">
+              編集をキャンセル
+            </button>
+          </div>
+          <form id="inquiry-form" class="form-stack">
+            <input type="hidden" id="f-id" />
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="f-company">会社名・屋号 <span class="req">必須</span></label>
+                <input
+                  type="text"
+                  id="f-company"
+                  required
+                  placeholder="例：株式会社あおぞら工務店"
+                />
+              </div>
+              <div class="field">
+                <label for="f-customer">顧客担当者名 <span class="req">必須</span></label>
+                <input type="text" id="f-customer" required placeholder="例：高橋 美咲 様" />
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="f-email">メールアドレス</label>
+                <input type="email" id="f-email" placeholder="example@company.co.jp" />
+              </div>
+              <div class="field">
+                <label for="f-channel">受付チャネル</label>
+                <select id="f-channel">
+                  <option value="Webチャット">Webチャット</option>
+                  <option value="メール">メール</option>
+                  <option value="問い合わせフォーム">問い合わせフォーム</option>
+                  <option value="電話メモ">電話メモ</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="f-category">カテゴリ</label>
+                <select id="f-category">
+                  <option value="操作・設定">操作・設定</option>
+                  <option value="請求・プラン">請求・プラン</option>
+                  <option value="不具合・障害">不具合・障害</option>
+                  <option value="導入相談">導入相談</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-priority">優先度</label>
+                <select id="f-priority">
+                  <option value="高">高</option>
+                  <option value="中" selected>中</option>
+                  <option value="低">低</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="f-status">ステータス</label>
+                <select id="f-status">
+                  <option value="未対応">未対応</option>
+                  <option value="対応中">対応中</option>
+                  <option value="顧客返信待ち">顧客返信待ち</option>
+                  <option value="解決済">解決済</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="f-assignee">社内担当者</label>
+                <input
+                  type="text"
+                  id="f-assignee"
+                  placeholder="例：佐藤"
+                  list="assignee-datalist"
+                />
+                <datalist id="assignee-datalist"></datalist>
+              </div>
+              <div class="field">
+                <label for="f-received">受付日時</label>
+                <input type="datetime-local" id="f-received" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="f-subject">件名 <span class="req">必須</span></label>
+              <input
+                type="text"
+                id="f-subject"
+                required
+                placeholder="例：ログイン時の2段階認証メールが届かない"
+              />
+            </div>
+            <div class="field">
+              <label for="f-body">問い合わせ内容 <span class="req">必須</span></label>
+              <textarea
+                id="f-body"
+                rows="3"
+                required
+                placeholder="顧客からの質問内容や状況を記録"
+              ></textarea>
+            </div>
+            <div class="field">
+              <label for="f-reply">返信案・社内対応メモ</label>
+              <textarea
+                id="f-reply"
+                rows="3"
+                placeholder="FAQの引用文や対応方針、次回の確認事項を記録"
+              ></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">💾 この内容で保存する</button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: FAQナレッジ・定型文マスタ -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="card">
+          <h2 id="faq-form-heading">FAQ・返信定型文を追加</h2>
+          <form id="faq-form" class="form-stack">
+            <input type="hidden" id="faq-id" />
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="faq-category">カテゴリ</label>
+                <select id="faq-category">
+                  <option value="操作・設定">操作・設定</option>
+                  <option value="請求・プラン">請求・プラン</option>
+                  <option value="不具合・障害">不具合・障害</option>
+                  <option value="導入相談">導入相談</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="faq-tags">検索タグ（カンマ区切り）</label>
+                <input type="text" id="faq-tags" placeholder="例：ログイン, 認証, メール" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="faq-question">よくある質問・タイトル <span class="req">必須</span></label>
+              <input
+                type="text"
+                id="faq-question"
+                required
+                placeholder="例：請求書の宛名・インボイス登録番号を変更したい"
+              />
+            </div>
+            <div class="field">
+              <label for="faq-answer"
+                >標準回答・返信テンプレート <span class="req">必須</span></label
+              >
+              <textarea
+                id="faq-answer"
+                rows="3"
+                required
+                placeholder="そのまま顧客へ返せる標準回答文を入力"
+              ></textarea>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">📚 FAQを保存する</button>
+              <button type="button" class="btn hidden" id="faq-cancel-btn">編集キャンセル</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>登録済みFAQ・返信テンプレート一覧</h2>
+            <input
+              type="search"
+              id="faq-search"
+              class="inline-search"
+              placeholder="FAQをキーワード検索..."
+            />
+          </div>
+          <div id="faq-list" class="record-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <h2>データ書き出し・バックアップ</h2>
+          <p class="muted-text">
+            問い合わせ履歴とFAQナレッジはブラウザ内に保存されています。定期的なバックアップやExcel集計には以下のボタンをご利用ください。
+          </p>
+          <div class="action-grid">
+            <button type="button" class="btn btn-primary" id="btn-export-csv">
+              📄 問い合わせ一覧をCSV出力（Excel対応）
+            </button>
+            <button type="button" class="btn" id="btn-export-json">
+              💾 全データをJSONバックアップ
+            </button>
+            <label class="btn file-btn">
+              📂 JSONファイルから復元
+              <input type="file" id="input-import-json" accept="application/json" hidden />
+            </label>
+            <button type="button" class="btn btn-danger" id="btn-reset-sample">
+              🔄 サンプルデータへ初期化
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>見積・請求・入金ステータス管理台帳（MakeLeaps代替・体験版）</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">MakeLeaps代替・体験版</span>
+          <h1 class="brand-title">見積・請求・入金ステータス管理台帳</h1>
+        </div>
+        <div class="header-meta">
+          <span class="save-pill" id="saveStatus">ローカル保存中</span>
+        </div>
+      </div>
+      <nav class="tab-bar" role="tablist" aria-label="メインナビゲーション">
+        <button class="tab-btn active" data-tab="tab1" role="tab" aria-selected="true">
+          一覧・検索
+        </button>
+        <button class="tab-btn" data-tab="tab2" role="tab" aria-selected="false">
+          新規登録・編集
+        </button>
+        <button class="tab-btn" data-tab="tab3" role="tab" aria-selected="false">
+          取引先・自社設定
+        </button>
+        <button class="tab-btn" data-tab="tab4" role="tab" aria-selected="false">データ管理</button>
+      </nav>
+    </header>
+
+    <main class="app-main">
+      <!-- Tab 1: 一覧・検索 -->
+      <section id="tab1" class="tab-panel active">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">進行中の見積合計</span>
+            <strong class="kpi-value" id="kpiEstimate">¥0</strong>
+            <span class="kpi-sub" id="kpiEstimateCount">0件</span>
+          </div>
+          <div class="kpi-card accent">
+            <span class="kpi-label">請求済（未入金）</span>
+            <strong class="kpi-value" id="kpiBilled">¥0</strong>
+            <span class="kpi-sub" id="kpiBilledCount">0件</span>
+          </div>
+          <div class="kpi-card success">
+            <span class="kpi-label">入金確認済</span>
+            <strong class="kpi-value" id="kpiPaid">¥0</strong>
+            <span class="kpi-sub" id="kpiPaidCount">0件</span>
+          </div>
+          <div class="kpi-card danger">
+            <span class="kpi-label">支払期限超過</span>
+            <strong class="kpi-value" id="kpiOverdue">0件</strong>
+            <span class="kpi-sub" id="kpiOverdueAmount">¥0</span>
+          </div>
+        </div>
+
+        <div class="card filter-card">
+          <div class="filter-row">
+            <div class="filter-group grow">
+              <label for="searchInput">キーワード検索（書類番号・取引先・件名）</label>
+              <input
+                type="search"
+                id="searchInput"
+                placeholder="例：株式会社〇〇 / ウェブサイト制作 / INV-2026"
+              />
+            </div>
+            <div class="filter-group">
+              <label for="statusFilter">ステータス</label>
+              <select id="statusFilter">
+                <option value="ALL">すべて</option>
+                <option value="見積作成">見積作成</option>
+                <option value="見積送付済">見積送付済</option>
+                <option value="請求送付済">請求送付済</option>
+                <option value="入金済">入金済</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="monthFilter">発行月</label>
+              <select id="monthFilter">
+                <option value="ALL">すべて</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>書類・入金ステータス一覧</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="quickNewBtn">
+              ＋ 新規書類を作成
+            </button>
+          </div>
+          <div class="doc-list" id="docList"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 新規登録・編集 -->
+      <section id="tab2" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="formHeading">見積・請求書の新規登録</h2>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="cancelEditBtn">
+              編集をキャンセル
+            </button>
+          </div>
+          <form id="docForm" class="form-grid">
+            <input type="hidden" id="editId" />
+            <div class="form-row-2">
+              <div class="field">
+                <label for="docNo">書類番号</label>
+                <input type="text" id="docNo" required placeholder="INV-2026-011" />
+              </div>
+              <div class="field">
+                <label for="docStatus">ステータス</label>
+                <select id="docStatus" required>
+                  <option value="見積作成">見積作成</option>
+                  <option value="見積送付済">見積送付済</option>
+                  <option value="請求送付済">請求送付済</option>
+                  <option value="入金済">入金済</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="clientSelect">取引先</label>
+                <select id="clientSelect" required></select>
+              </div>
+              <div class="field">
+                <label for="docOwner">自社担当者</label>
+                <input type="text" id="docOwner" required placeholder="例：田中 健太" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="docSubject">件名</label>
+              <input
+                type="text"
+                id="docSubject"
+                required
+                placeholder="例：業務アプリ初期設計・構築費（12月分）"
+              />
+            </div>
+
+            <div class="form-row-3">
+              <div class="field">
+                <label for="issueDate">発行日</label>
+                <input type="date" id="issueDate" required />
+              </div>
+              <div class="field">
+                <label for="dueDate">支払期限</label>
+                <input type="date" id="dueDate" required />
+              </div>
+              <div class="field">
+                <label for="sendMethod">送付方法</label>
+                <select id="sendMethod">
+                  <option value="メールPDF">メールPDF</option>
+                  <option value="Web共有URL">Web共有URL</option>
+                  <option value="郵送">郵送</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field">
+                <label for="subtotal">税抜金額（円）</label>
+                <input
+                  type="number"
+                  id="subtotal"
+                  min="0"
+                  step="100"
+                  required
+                  placeholder="150000"
+                />
+              </div>
+              <div class="field">
+                <label for="taxRate">消費税率</label>
+                <select id="taxRate">
+                  <option value="10">10%（標準）</option>
+                  <option value="8">8%（軽減）</option>
+                  <option value="0">0%（非課税）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>税込合計（自動計算）</label>
+                <div class="computed-box" id="computedTotal">¥0</div>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="docMemo">社内メモ・振込確認メモ</label>
+              <textarea
+                id="docMemo"
+                rows="3"
+                placeholder="例：先方経理より月末締め翌月末払いで承諾済"
+              ></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">この内容で保存する</button>
+              <button type="button" class="btn btn-outline" id="resetFormBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: 取引先・自社設定 -->
+      <section id="tab3" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <h2>自社インボイス・振込先設定</h2>
+            </div>
+            <form id="companyForm" class="form-grid">
+              <div class="field">
+                <label for="companyName">自社名</label>
+                <input type="text" id="companyName" required />
+              </div>
+              <div class="field">
+                <label for="invoiceRegNo">適格請求書発行事業者番号</label>
+                <input type="text" id="invoiceRegNo" placeholder="T1234567890123" />
+              </div>
+              <div class="field">
+                <label for="bankInfo">振込先口座（請求書フッター用）</label>
+                <textarea id="bankInfo" rows="2"></textarea>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-sm">自社設定を保存</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>取引先マスタ管理</h2>
+            </div>
+            <form id="clientForm" class="inline-add-form">
+              <input type="text" id="newClientName" placeholder="取引先会社名" required />
+              <input
+                type="text"
+                id="newClientTerm"
+                placeholder="支払サイト（例：翌月末）"
+                required
+              />
+              <button type="submit" class="btn btn-primary btn-sm">追加</button>
+            </form>
+            <div class="master-list" id="clientList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section id="tab4" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>データ出力・バックアップ管理</h2>
+          </div>
+          <p class="muted-text">
+            入力データはこのブラウザのローカル領域（localStorage）にのみ保存され、外部サーバーへ送信されません。Excel・会計ソフト連携用のCSV出力や、JSON形式での丸ごとバックアップに対応しています。
+          </p>
+          <div class="data-actions-grid">
+            <div class="data-box">
+              <h3>CSVエクスポート（Excel対応）</h3>
+              <p>見積・請求・入金ステータス一覧をBOM付きUTF-8 CSVで書き出します。</p>
+              <button type="button" class="btn btn-primary btn-sm" id="exportCsvBtn">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>JSONバックアップ保存</h3>
+              <p>書類データ・取引先マスタ・自社設定を一括でJSONファイルに保存します。</p>
+              <button type="button" class="btn btn-outline btn-sm" id="exportJsonBtn">
+                JSONを書き出す
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>JSONから復元</h3>
+              <p>保存済みのバックアップJSONを読み込んで状態を復元します。</p>
+              <label class="btn btn-outline btn-sm file-btn">
+                JSONを読み込む
+                <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
+              </label>
+            </div>
+            <div class="data-box danger-box">
+              <h3>サンプルデータに戻す</h3>
+              <p>体験版の初期サンプルデータ（8件）へリセットします。</p>
+              <button type="button" class="btn btn-danger btn-sm" id="resetSampleBtn">
+                初期データへリセット
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

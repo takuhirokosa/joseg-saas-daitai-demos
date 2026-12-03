@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>採用候補者・選考進捗管理ボード（HERP Hire代替・体験版）</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-row">
+          <span class="badge">HERP Hire代替・体験版</span>
+          <span class="storage-pill">ブラウザ内保存</span>
+        </div>
+        <h1>採用候補者・選考進捗管理ボード</h1>
+        <p class="subtitle">
+          書類選考・一次・最終・内定までの候補者ステータスと現場評価コメントを、少人数チームで迷わず共有
+        </p>
+      </div>
+    </header>
+
+    <nav class="tab-bar" role="tablist" aria-label="メインナビゲーション">
+      <button class="tab-btn active" data-tab="list" role="tab" aria-selected="true">
+        📋 候補者ボード
+      </button>
+      <button class="tab-btn" data-tab="form" role="tab" aria-selected="false">
+        ➕ 候補者登録・編集
+      </button>
+      <button class="tab-btn" data-tab="master" role="tab" aria-selected="false">
+        🎯 求人・媒体設定
+      </button>
+      <button class="tab-btn" data-tab="data" role="tab" aria-selected="false">
+        ⚙️ データ管理
+      </button>
+    </nav>
+
+    <main class="container">
+      <!-- TAB 1: 一覧・検索 -->
+      <section id="tab-list" class="tab-panel active">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="filter-bar">
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="候補者名・求人・面接官・メモで検索..."
+            aria-label="キーワード検索"
+          />
+          <select id="filterStage" aria-label="選考ステージで絞り込み">
+            <option value="">すべてのステージ</option>
+            <option value="書類選考">書類選考</option>
+            <option value="カジュアル面談">カジュアル面談</option>
+            <option value="一次面接">一次面接</option>
+            <option value="最終面接">最終面接</option>
+            <option value="内定承諾待ち">内定承諾待ち</option>
+            <option value="内定承諾">内定承諾</option>
+            <option value="見送り・辞退">見送り・辞退</option>
+          </select>
+          <select id="filterJob" aria-label="募集ポジションで絞り込み">
+            <option value="">すべてのポジション</option>
+          </select>
+          <button type="button" class="btn-primary" id="btnQuickAdd">＋ 候補者を追加</button>
+        </div>
+
+        <div id="candidateList" class="card-grid"></div>
+      </section>
+
+      <!-- TAB 2: 新規登録・編集 -->
+      <section id="tab-form" class="tab-panel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2 id="formHeading">採用候補者を新規登録</h2>
+            <button type="button" class="btn-ghost" id="btnCancelEdit" style="display: none">
+              キャンセルして新規へ
+            </button>
+          </div>
+          <form id="candidateForm" class="form-grid">
+            <input type="hidden" id="candId" />
+            <div class="field-row">
+              <div class="field">
+                <label for="candName">候補者氏名 <span class="req">必須</span></label>
+                <input id="candName" type="text" required placeholder="例：田中 誠" />
+              </div>
+              <div class="field">
+                <label for="candJob">応募ポジション <span class="req">必須</span></label>
+                <select id="candJob" required></select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="candStage">選考ステージ</label>
+                <select id="candStage">
+                  <option value="書類選考">書類選考</option>
+                  <option value="カジュアル面談">カジュアル面談</option>
+                  <option value="一次面接">一次面接</option>
+                  <option value="最終面接">最終面接</option>
+                  <option value="内定承諾待ち">内定承諾待ち</option>
+                  <option value="内定承諾">内定承諾</option>
+                  <option value="見送り・辞退">見送り・辞退</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="candSource">応募経路・媒体</label>
+                <select id="candSource"></select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="candOwner">担当面接官</label>
+                <input id="candOwner" type="text" placeholder="例：代表 / 開発リーダー" />
+              </div>
+              <div class="field">
+                <label for="candNextDate">次回面接・連絡予定日</label>
+                <input id="candNextDate" type="date" />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="candRating">現場評価</label>
+                <select id="candRating">
+                  <option value="◎ 強く推薦">◎ 強く推薦</option>
+                  <option value="○ 通過推奨" selected>○ 通過推奨</option>
+                  <option value="△ 要追加確認">△ 要追加確認</option>
+                  <option value="× 見送り">× 見送り</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="candEmail">連絡先メール</label>
+                <input id="candEmail" type="email" placeholder="example@mail.com" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="candMemo">面接評価コメント・申し送り事項</label>
+              <textarea
+                id="candMemo"
+                rows="4"
+                placeholder="人柄・技術力・希望年収・次回確認したいポイントを記入..."
+              ></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary" id="btnSubmitForm">候補者を保存する</button>
+              <button type="reset" class="btn-sub">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: マスタ・設定 -->
+      <section id="tab-master" class="tab-panel">
+        <div class="two-col">
+          <div class="panel-card">
+            <h2>募集ポジションマスタ</h2>
+            <p class="hint">募集中の職種を追加・削除できます。</p>
+            <form id="jobForm" class="inline-form">
+              <input
+                id="newJobName"
+                type="text"
+                required
+                placeholder="例：法人営業（インサイド）"
+              />
+              <button type="submit" class="btn-primary">追加</button>
+            </form>
+            <ul id="jobList" class="master-list"></ul>
+          </div>
+
+          <div class="panel-card">
+            <h2>応募経路・媒体マスタ</h2>
+            <p class="hint">媒体別の応募実績を把握するための経路を管理できます。</p>
+            <form id="sourceForm" class="inline-form">
+              <input id="newSourceName" type="text" required placeholder="例：リファラル紹介" />
+              <button type="submit" class="btn-primary">追加</button>
+            </form>
+            <ul id="sourceList" class="master-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: データ管理 -->
+      <section id="tab-data" class="tab-panel">
+        <div class="panel-card">
+          <h2>データのバックアップ・出力・初期化</h2>
+          <p class="hint">
+            すべての候補者データはブラウザ内（localStorage）にのみ保存され、外部サーバーへ一切送信されません。
+          </p>
+          <div class="data-actions">
+            <button type="button" class="btn-primary" id="btnExportCsv">
+              📊 Excel対応CSVをダウンロード
+            </button>
+            <button type="button" class="btn-sub" id="btnExportJson">
+              💾 JSONバックアップを保存
+            </button>
+            <label class="btn-sub file-label">
+              📂 JSONバックアップを復元
+              <input type="file" id="inputImportJson" accept="application/json" hidden />
+            </label>
+            <button type="button" class="btn-sub" id="btnResetSample">
+              🔄 サンプルデータを再投入
+            </button>
+            <button type="button" class="btn-danger" id="btnClearAll">🗑️ 全データを初期化</button>
+          </div>
+          <div id="dataNotice" class="notice-box" style="display: none"></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

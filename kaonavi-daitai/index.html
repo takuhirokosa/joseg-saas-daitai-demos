@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>社員スキル・1on1面談・評価カルテ台帳（カオナビ代替・体験版）</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-row">
+          <span class="badge">カオナビ代替・体験版</span>
+          <span class="storage-pill" id="storageStatus">ブラウザ内保存</span>
+        </div>
+        <h1>社員スキル・1on1面談・評価カルテ台帳</h1>
+        <p class="subtitle">
+          顔写真なしでも迷わない。少人数チーム向けの社員プロフィール・スキル棚卸し・1on1記録・期別評価を1画面で管理
+        </p>
+      </div>
+    </header>
+
+    <nav class="tab-bar" role="tablist" aria-label="メインナビゲーション">
+      <button class="tab-btn active" data-tab="list" role="tab" aria-selected="true">
+        👥 社員カルテ一覧
+      </button>
+      <button class="tab-btn" data-tab="form" role="tab" aria-selected="false">
+        ➕ 新規登録・編集
+      </button>
+      <button class="tab-btn" data-tab="master" role="tab" aria-selected="false">
+        🏷️ 部署・スキル設定
+      </button>
+      <button class="tab-btn" data-tab="data" role="tab" aria-selected="false">
+        ⚙️ データ管理
+      </button>
+    </nav>
+
+    <main class="container">
+      <!-- TAB 1: 一覧・検索 -->
+      <section id="tab-list" class="tab-panel active">
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="filter-bar">
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="氏名・スキル・1on1メモで検索..."
+            aria-label="キーワード検索"
+          />
+          <select id="filterDept" aria-label="部署で絞り込み">
+            <option value="">すべての部署</option>
+          </select>
+          <select id="filterGrade" aria-label="評価ランクで絞り込み">
+            <option value="">すべての評価</option>
+            <option value="S">S（期待を大きく上回る）</option>
+            <option value="A">A（期待を上回る）</option>
+            <option value="B">B（期待通り）</option>
+            <option value="C">C（要フォロー）</option>
+          </select>
+          <button type="button" class="btn-primary" id="btnQuickAdd">＋ 社員を追加</button>
+        </div>
+
+        <div id="recordList" class="card-grid"></div>
+      </section>
+
+      <!-- TAB 2: 新規登録・編集 -->
+      <section id="tab-form" class="tab-panel">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2 id="formHeading">社員カルテを新規登録</h2>
+            <button type="button" class="btn-ghost" id="btnCancelEdit" style="display: none">
+              キャンセルして新規へ
+            </button>
+          </div>
+          <form id="employeeForm" class="form-grid">
+            <input type="hidden" id="empId" />
+            <div class="field-row">
+              <div class="field">
+                <label for="empName">氏名 <span class="req">必須</span></label>
+                <input id="empName" type="text" required placeholder="例：佐藤 健太" />
+              </div>
+              <div class="field">
+                <label for="empCode">社員番号</label>
+                <input id="empCode" type="text" placeholder="例：EMP-009" />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="empDept">部署 <span class="req">必須</span></label>
+                <select id="empDept" required></select>
+              </div>
+              <div class="field">
+                <label for="empRole">役職・職種</label>
+                <input id="empRole" type="text" placeholder="例：営業リーダー / Web制作" />
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="empJoinDate">入社日</label>
+                <input id="empJoinDate" type="date" />
+              </div>
+              <div class="field">
+                <label for="empGrade">直近評価ランク</label>
+                <select id="empGrade">
+                  <option value="S">S（期待を大きく上回る）</option>
+                  <option value="A">A（期待を上回る）</option>
+                  <option value="B" selected>B（期待通り）</option>
+                  <option value="C">C（要フォロー）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="empLast1on1">直近1on1実施日</label>
+                <input id="empLast1on1" type="date" />
+              </div>
+              <div class="field">
+                <label for="empCondition">コンディション</label>
+                <select id="empCondition">
+                  <option value="好調">好調</option>
+                  <option value="安定" selected>安定</option>
+                  <option value="やや疲れ">やや疲れ</option>
+                  <option value="要面談">要面談</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="empSkills">保有スキル・資格（カンマ区切り）</label>
+              <input
+                id="empSkills"
+                type="text"
+                placeholder="例：法人営業, Excel集計, 見積作成, 顧客折衝"
+              />
+            </div>
+
+            <div class="field">
+              <label for="empGoal">今期の目標・育成テーマ</label>
+              <input
+                id="empGoal"
+                type="text"
+                placeholder="例：新規案件の単独クロージング月3件、後輩1名のOJT担当"
+              />
+            </div>
+
+            <div class="field">
+              <label for="emp1on1Memo">直近1on1面談メモ・次回アクション</label>
+              <textarea
+                id="emp1on1Memo"
+                rows="4"
+                placeholder="面談で出た相談内容・成長実感・次回までの宿題を記録..."
+              ></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary" id="btnSubmitForm">カルテを保存する</button>
+              <button type="reset" class="btn-sub" id="btnResetForm">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: マスタ・設定 -->
+      <section id="tab-master" class="tab-panel">
+        <div class="two-col">
+          <div class="panel-card">
+            <h2>部署マスタ</h2>
+            <p class="hint">社員カルテの部署選択肢を自由に追加・削除できます。</p>
+            <form id="deptForm" class="inline-form">
+              <input id="newDeptName" type="text" required placeholder="新しい部署名（例：CS部）" />
+              <button type="submit" class="btn-primary">追加</button>
+            </form>
+            <ul id="deptList" class="master-list"></ul>
+          </div>
+
+          <div class="panel-card">
+            <h2>標準スキルタグ</h2>
+            <p class="hint">自社で重視するスキル・資格の基準タグを管理できます。</p>
+            <form id="skillForm" class="inline-form">
+              <input
+                id="newSkillName"
+                type="text"
+                required
+                placeholder="新しいスキル名（例：簿記2級）"
+              />
+              <button type="submit" class="btn-primary">追加</button>
+            </form>
+            <ul id="skillList" class="master-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: データ管理 -->
+      <section id="tab-data" class="tab-panel">
+        <div class="panel-card">
+          <h2>データのバックアップ・出力・初期化</h2>
+          <p class="hint">
+            すべてのデータはお使いのブラウザ内（localStorage）にのみ保存され、外部サーバーへ送信されません。
+          </p>
+          <div class="data-actions">
+            <button type="button" class="btn-primary" id="btnExportCsv">
+              📊 Excel対応CSVをダウンロード
+            </button>
+            <button type="button" class="btn-sub" id="btnExportJson">
+              💾 JSONバックアップを保存
+            </button>
+            <label class="btn-sub file-label">
+              📂 JSONバックアップを復元
+              <input type="file" id="inputImportJson" accept="application/json" hidden />
+            </label>
+            <button type="button" class="btn-sub" id="btnResetSample">
+              🔄 サンプルデータを再投入
+            </button>
+            <button type="button" class="btn-danger" id="btnClearAll">🗑️ 全データを初期化</button>
+          </div>
+          <div id="dataNotice" class="notice-box" style="display: none"></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>受領請求書・支払予定＆承認管理台帳（Bill One代替・体験版）</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Bill One代替・体験版</span>
+          <h1 class="brand-title">受領請求書・支払予定＆承認管理台帳</h1>
+        </div>
+        <div class="header-meta">
+          <span class="save-pill" id="saveStatus">ローカル保存中</span>
+        </div>
+      </div>
+      <nav class="tab-bar" role="tablist" aria-label="メインナビゲーション">
+        <button class="tab-btn active" data-tab="tab1" role="tab" aria-selected="true">
+          受領一覧・検索
+        </button>
+        <button class="tab-btn" data-tab="tab2" role="tab" aria-selected="false">
+          請求書登録・編集
+        </button>
+        <button class="tab-btn" data-tab="tab3" role="tab" aria-selected="false">
+          承認者・部門設定
+        </button>
+        <button class="tab-btn" data-tab="tab4" role="tab" aria-selected="false">データ管理</button>
+      </nav>
+    </header>
+
+    <main class="app-main">
+      <!-- Tab 1 -->
+      <section id="tab1" class="tab-panel active">
+        <div class="kpi-grid">
+          <div class="kpi-card warning">
+            <span class="kpi-label">承認待ち</span>
+            <strong class="kpi-value" id="kpiPending">¥0</strong>
+            <span class="kpi-sub" id="kpiPendingCount">0件</span>
+          </div>
+          <div class="kpi-card accent">
+            <span class="kpi-label">支払予定（承認済）</span>
+            <strong class="kpi-value" id="kpiApproved">¥0</strong>
+            <span class="kpi-sub" id="kpiApprovedCount">0件</span>
+          </div>
+          <div class="kpi-card success">
+            <span class="kpi-label">振込完了済</span>
+            <strong class="kpi-value" id="kpiPaid">¥0</strong>
+            <span class="kpi-sub" id="kpiPaidCount">0件</span>
+          </div>
+          <div class="kpi-card danger">
+            <span class="kpi-label">インボイス未登録/要確認</span>
+            <strong class="kpi-value" id="kpiNoInv">0件</strong>
+            <span class="kpi-sub" id="kpiNoInvAmount">¥0</span>
+          </div>
+        </div>
+
+        <div class="card filter-card">
+          <div class="filter-row">
+            <div class="filter-group grow">
+              <label for="searchInput">キーワード検索（取引先・件名・インボイス番号・部門）</label>
+              <input type="search" id="searchInput" placeholder="例：クラウド / T1234 / 開発部" />
+            </div>
+            <div class="filter-group">
+              <label for="statusFilter">承認・支払ステータス</label>
+              <select id="statusFilter">
+                <option value="ALL">すべて</option>
+                <option value="承認待ち">承認待ち</option>
+                <option value="承認済・支払待ち">承認済・支払待ち</option>
+                <option value="支払完了">支払完了</option>
+                <option value="差戻し">差戻し</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="deptFilter">負担部門</label>
+              <select id="deptFilter">
+                <option value="ALL">すべて</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>受領請求書・支払予定一覧</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="quickNewBtn">
+              ＋ 受領請求書を登録
+            </button>
+          </div>
+          <div class="doc-list" id="billList"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section id="tab2" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="formHeading">受領請求書の新規登録</h2>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="cancelEditBtn">
+              編集をキャンセル
+            </button>
+          </div>
+          <form id="billForm" class="form-grid">
+            <input type="hidden" id="editId" />
+            <div class="form-row-2">
+              <div class="field">
+                <label for="vendorName">請求元（取引先名）</label>
+                <input
+                  type="text"
+                  id="vendorName"
+                  required
+                  placeholder="例：株式会社クラウドデザイン"
+                />
+              </div>
+              <div class="field">
+                <label for="invoiceNo">適格請求書登録番号（T+13桁）</label>
+                <input
+                  type="text"
+                  id="invoiceNo"
+                  placeholder="T1010401099999（免税事業者は空欄）"
+                />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="billSubject">内容・摘要</label>
+                <input
+                  type="text"
+                  id="billSubject"
+                  required
+                  placeholder="例：LP制作・コーディング外注費"
+                />
+              </div>
+              <div class="field">
+                <label for="billStatus">承認・支払ステータス</label>
+                <select id="billStatus" required>
+                  <option value="承認待ち">承認待ち</option>
+                  <option value="承認済・支払待ち">承認済・支払待ち</option>
+                  <option value="支払完了">支払完了</option>
+                  <option value="差戻し">差戻し</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field">
+                <label for="deptSelect">負担部門</label>
+                <select id="deptSelect" required></select>
+              </div>
+              <div class="field">
+                <label for="approverSelect">承認者</label>
+                <select id="approverSelect" required></select>
+              </div>
+              <div class="field">
+                <label for="receiveMethod">受領経路</label>
+                <select id="receiveMethod">
+                  <option value="メールPDF">メールPDF</option>
+                  <option value="郵送（スキャン済）">郵送（スキャン済）</option>
+                  <option value="Webダウンロード">Webダウンロード</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field">
+                <label for="receiveDate">受領日</label>
+                <input type="date" id="receiveDate" required />
+              </div>
+              <div class="field">
+                <label for="payDate">支払予定日</label>
+                <input type="date" id="payDate" required />
+              </div>
+              <div class="field">
+                <label for="amount">請求金額（税込・円）</label>
+                <input type="number" id="amount" min="0" step="1" required placeholder="165000" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="billMemo">経理確認メモ・電帳法保管フォルダ名</label>
+              <textarea
+                id="billMemo"
+                rows="3"
+                placeholder="例：Googleドライブ /2026-12_受領請求書/20261201_クラウドデザイン_165000.pdf へ保管済"
+              ></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">この内容で保存する</button>
+              <button type="button" class="btn btn-outline" id="resetFormBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section id="tab3" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <h2>承認者マスタ</h2>
+            </div>
+            <form id="approverForm" class="inline-add-form">
+              <input
+                type="text"
+                id="newApproverName"
+                placeholder="承認者氏名（例：山田 太郎）"
+                required
+              />
+              <input
+                type="text"
+                id="newApproverRole"
+                placeholder="役職（例：代表取締役）"
+                required
+              />
+              <button type="submit" class="btn btn-primary btn-sm">追加</button>
+            </form>
+            <div class="master-list" id="approverList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>負担部門マスタ</h2>
+            </div>
+            <form id="deptForm" class="inline-add-form-2">
+              <input
+                type="text"
+                id="newDeptName"
+                placeholder="部門名（例：営業部 / 本社管理）"
+                required
+              />
+              <button type="submit" class="btn btn-primary btn-sm">追加</button>
+            </form>
+            <div class="master-list" id="deptList"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section id="tab4" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>データ出力・バックアップ管理</h2>
+          </div>
+          <p class="muted-text">
+            入力データはブラウザのlocalStorageにのみ保存され、外部サーバーへ送信されません。ネットバンキングの総合振込チェック用CSVや、税理士共有用JSONバックアップをいつでも書き出せます。
+          </p>
+          <div class="data-actions-grid">
+            <div class="data-box">
+              <h3>支払予定CSVエクスポート</h3>
+              <p>受領請求書・インボイス番号・支払予定日をExcel対応CSVで出力します。</p>
+              <button type="button" class="btn btn-primary btn-sm" id="exportCsvBtn">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>JSONバックアップ保存</h3>
+              <p>請求書台帳と承認者・部門マスタを丸ごとJSON保存します。</p>
+              <button type="button" class="btn btn-outline btn-sm" id="exportJsonBtn">
+                JSONを書き出す
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>JSONから復元</h3>
+              <p>保存したバックアップJSONを読み込んで状態を復元します。</p>
+              <label class="btn btn-outline btn-sm file-btn">
+                JSONを読み込む
+                <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
+              </label>
+            </div>
+            <div class="data-box danger-box">
+              <h3>サンプルデータに戻す</h3>
+              <p>体験版の初期サンプルデータへリセットします。</p>
+              <button type="button" class="btn btn-danger btn-sm" id="resetSampleBtn">
+                初期データへリセット
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

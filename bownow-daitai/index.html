@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>見込み客スコアリング＆商談化管理ボード｜BowNow代替・動作体験版</title>
+    <meta
+      name="description"
+      content="BowNow代替として使える見込み客スコアリング＆商談化管理ボードのブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">BowNow代替・無料体験版</span>
+          <h1 class="brand-title">見込み客スコアリング＆商談化管理ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ➕ 見込み客を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中</span>
+        <span id="record-count-text">見込み客 0社 ／ 加点ルール 0件</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        Webサイト上の自動アクセスログ解析（Cookieトラッキング）は含みませんが、少人数営業での見込み客スコア管理・商談化優先順位づけのたたき台としてすぐにお試しいただけます。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          🔥 見込み客・スコア一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ➕ 見込み客の登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          🎯 スコア加点ルール
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">管理リード数</div>
+            <div class="kpi-value" id="kpi-total">0社</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ホット（70点以上）</div>
+            <div class="kpi-value is-danger" id="kpi-hot">0社</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">商談化済</div>
+            <div class="kpi-value is-primary" id="kpi-deal">0社</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">平均スコア</div>
+            <div class="kpi-value is-accent" id="kpi-avg">0点</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">見込み客スコアランキング＆商談フェーズ</h2>
+              <p class="card-sub">
+                スコア降順で表示します。ワンクリックで行動加点（+10pt）やフェーズ更新ができます。
+              </p>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input
+              type="text"
+              id="filter-keyword"
+              placeholder="企業名・担当者・直近アクションで検索..."
+            />
+            <select id="filter-temp" aria-label="温度感ランク絞り込み">
+              <option value="">すべての温度感</option>
+              <option value="HOT">HOT（70点以上）</option>
+              <option value="WARM">WARM（40〜69点）</option>
+              <option value="COLD">COLD（39点以下）</option>
+            </select>
+            <select id="filter-phase" aria-label="商談フェーズ絞り込み">
+              <option value="">すべてのフェーズ</option>
+              <option value="未接触">未接触</option>
+              <option value="架電・メール中">架電・メール中</option>
+              <option value="商談化">商談化</option>
+              <option value="受注">受注</option>
+              <option value="見送り">見送り</option>
+            </select>
+          </div>
+
+          <div class="item-list" id="lead-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-title">新規見込み客の登録</h2>
+              <p class="card-sub">
+                企業情報・現在のスコア・商談フェーズ・次回フォロー予定日を登録します。
+              </p>
+            </div>
+          </div>
+
+          <form id="lead-form" class="form-grid">
+            <input type="hidden" id="f-id" />
+            <div class="form-field">
+              <label for="f-company">企業名（必須）</label>
+              <input
+                type="text"
+                id="f-company"
+                required
+                placeholder="例：株式会社テックフロンティア"
+              />
+            </div>
+            <div class="form-field">
+              <label for="f-person">担当者名（必須）</label>
+              <input type="text" id="f-person" required placeholder="例：吉田 健司" />
+            </div>
+            <div class="form-field">
+              <label for="f-email">メールアドレス</label>
+              <input type="email" id="f-email" placeholder="例：yoshida@techf.example" />
+            </div>
+            <div class="form-field">
+              <label for="f-score">現在スコア（0〜100点）</label>
+              <input type="number" id="f-score" min="0" max="100" value="50" />
+            </div>
+            <div class="form-field">
+              <label for="f-phase">商談フェーズ</label>
+              <select id="f-phase">
+                <option value="未接触">未接触</option>
+                <option value="架電・メール中">架電・メール中</option>
+                <option value="商談化">商談化</option>
+                <option value="受注">受注</option>
+                <option value="見送り">見送り</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="f-owner">営業担当</label>
+              <input type="text" id="f-owner" placeholder="例：営業・佐々木" />
+            </div>
+            <div class="form-field">
+              <label for="f-action">直近アクション</label>
+              <input
+                type="text"
+                id="f-action"
+                placeholder="例：料金ページ閲覧＋事例PDFダウンロード"
+              />
+            </div>
+            <div class="form-field">
+              <label for="f-next-date">次回フォロー予定日</label>
+              <input type="date" id="f-next-date" />
+            </div>
+            <div class="form-field full">
+              <label for="f-memo">ヒアリング・商談メモ</label>
+              <textarea
+                id="f-memo"
+                placeholder="例：現行ツールの更新が来年3月。決裁者同席のオンラインデモを提案予定。"
+              ></textarea>
+            </div>
+            <div class="form-field full">
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                  💾 見込み客を保存
+                </button>
+                <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">スコアリング加点ルールの追加</h2>
+              <p class="card-sub">
+                ABMテンプレートの代わりに、自社営業チームが納得できるシンプルな加点基準を定義できます。
+              </p>
+            </div>
+          </div>
+
+          <form id="rule-form" class="form-grid">
+            <div class="form-field">
+              <label for="r-name">行動トリガー名（必須）</label>
+              <input type="text" id="r-name" required placeholder="例：料金表ページの閲覧" />
+            </div>
+            <div class="form-field">
+              <label for="r-points">加点ポイント</label>
+              <input type="number" id="r-points" min="1" max="100" value="20" />
+            </div>
+            <div class="form-field">
+              <label for="r-category">カテゴリ</label>
+              <select id="r-category">
+                <option value="Web行動">Web行動</option>
+                <option value="資料・フォーム">資料・フォーム</option>
+                <option value="メール反応">メール反応</option>
+                <option value="商談・展示会">商談・展示会</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="r-note">運用メモ</label>
+              <input type="text" id="r-note" placeholder="例：同日2回以上の閲覧で営業へ即時共有" />
+            </div>
+            <div class="form-field full">
+              <button type="submit" class="btn btn-primary">➕ 加点ルールを追加</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">登録済みスコアリング加点ルール</h2>
+          </div>
+          <div class="item-list" id="rule-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ書き出し・バックアップ・初期化</h2>
+              <p class="card-sub">
+                見込み客スコア台帳と加点ルールをCSV・JSONでローカル保存できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>📊 Excel対応 CSVエクスポート</h3>
+              <p>見込み客一覧・スコア・フェーズをUTF-8（BOM付き）CSVでダウンロードします。</p>
+              <button type="button" class="btn btn-primary" id="btn-export-csv">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>💾 JSONバックアップ出力</h3>
+              <p>見込み客データとスコアリングルールをまるごとJSON形式で保存します。</p>
+              <button type="button" class="btn" id="btn-export-json">JSONを保存</button>
+            </div>
+            <div class="data-box">
+              <h3>📂 JSONバックアップ復元</h3>
+              <p>保存済みのJSONファイルを読み込んでデータを復元します。</p>
+              <input type="file" id="import-json-input" accept="application/json" />
+            </div>
+            <div class="data-box">
+              <h3>🔄 サンプル再投入・全初期化</h3>
+              <p>サンプルデータへ戻す、または全件削除して自社データ入力を始められます。</p>
+              <div class="btn-row">
+                <button type="button" class="btn" id="btn-reload-sample">サンプルを再投入</button>
+                <button type="button" class="btn btn-danger" id="btn-clear-all">
+                  全データを削除
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

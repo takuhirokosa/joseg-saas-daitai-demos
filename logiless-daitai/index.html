@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小規模EC向け受注・出荷ステータス管理台帳｜LOGILESS代替・動作体験版</title>
+    <meta
+      name="description"
+      content="LOGILESS代替として使える小規模EC向け受注・出荷ステータス管理台帳のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">LOGILESS代替・無料体験版</span>
+          <h1 class="brand-title">小規模EC向け受注・出荷ステータス管理台帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ➕ 受注を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中</span>
+        <span id="sales-summary-bar">表示受注合計：0円</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、受注や顧客データは外部サーバーへ一切送信されません。ECモールAPIとの自動受注取り込みや3PL倉庫WMS自動連携は対象外ですが、月50〜200件規模の自社発送ECが使う受注・出荷・在庫管理のたたき台としてご活用いただけます。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="orders" aria-selected="true">
+          📦 受注・出荷一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ➕ 受注登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="stock" aria-selected="false">
+          📊 簡易在庫＆出荷集計
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1 -->
+      <section class="tab-panel" id="panel-orders" data-panel="orders">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">受注総件数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">出荷待ち（要発送）</div>
+            <div class="kpi-value is-warning" id="kpi-pending">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">出荷完了</div>
+            <div class="kpi-value is-primary" id="kpi-shipped">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">保留・要確認</div>
+            <div class="kpi-value is-danger" id="kpi-hold">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">受注・出荷ステータス一覧</h2>
+              <p class="card-subtitle">
+                Shopify・楽天・BASEなどの受注を1画面にまとめ、「ピッキング中 →
+                出荷完了」をワンクリックで更新できます。
+              </p>
+            </div>
+          </div>
+          <div class="toolbar">
+            <input
+              type="search"
+              id="order-search"
+              class="input"
+              placeholder="受注番号・顧客名・SKU・伝票番号で検索..."
+            />
+            <select id="filter-channel" class="select" aria-label="モール絞り込み">
+              <option value="all">全チャネル</option>
+              <option value="Shopify">Shopify</option>
+              <option value="楽天市場">楽天市場</option>
+              <option value="BASE">BASE</option>
+              <option value="Amazon">Amazon</option>
+            </select>
+            <select id="filter-status" class="select" aria-label="出荷ステータス絞り込み">
+              <option value="all">全ステータス</option>
+              <option value="入金確認待ち">入金確認待ち</option>
+              <option value="出荷待ち">出荷待ち</option>
+              <option value="ピッキング中">ピッキング中</option>
+              <option value="出荷完了">出荷完了</option>
+              <option value="保留・要確認">保留・要確認</option>
+            </select>
+          </div>
+          <div class="item-list" id="order-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規受注データの登録</h2>
+              <p class="card-subtitle">
+                商品SKU・数量・配送会社・伝票番号を入力して出荷待ちリストへ追加します。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="cancel-edit-btn">
+              編集キャンセル
+            </button>
+          </div>
+          <form id="order-form" class="form-grid">
+            <input type="hidden" id="f-id" />
+            <div class="field">
+              <label for="f-order-no">受注番号 *</label>
+              <input
+                type="text"
+                id="f-order-no"
+                class="input"
+                required
+                placeholder="例：ORD-20261203-01"
+              />
+            </div>
+            <div class="field">
+              <label for="f-channel">販売チャネル</label>
+              <select id="f-channel" class="select">
+                <option value="Shopify">Shopify</option>
+                <option value="楽天市場">楽天市場</option>
+                <option value="BASE">BASE</option>
+                <option value="Amazon">Amazon</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-customer">購入者名 *</label>
+              <input
+                type="text"
+                id="f-customer"
+                class="input"
+                required
+                placeholder="例：山田 太郎"
+              />
+            </div>
+            <div class="field">
+              <label for="f-pref">配送先都道府県 *</label>
+              <input
+                type="text"
+                id="f-pref"
+                class="input"
+                required
+                placeholder="例：東京都渋谷区"
+              />
+            </div>
+            <div class="field">
+              <label for="f-sku">商品SKU *</label>
+              <select id="f-sku" class="select">
+                <option value="SKU-COF-01">SKU-COF-01｜自家焙煎ブレンド豆 200g</option>
+                <option value="SKU-DRP-02">SKU-DRP-02｜ドリップバッグ 15袋ギフト</option>
+                <option value="SKU-MUG-03">SKU-MUG-03｜オリジナル耐熱マグカップ</option>
+                <option value="SKU-SET-04">SKU-SET-04｜お試し飲み比べ3種セット</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-qty">数量 *</label>
+              <input type="number" id="f-qty" class="input" min="1" value="1" required />
+            </div>
+            <div class="field">
+              <label for="f-amount">受注金額（円）*</label>
+              <input
+                type="number"
+                id="f-amount"
+                class="input"
+                min="0"
+                step="100"
+                value="3980"
+                required
+              />
+            </div>
+            <div class="field">
+              <label for="f-carrier">配送会社</label>
+              <select id="f-carrier" class="select">
+                <option value="ヤマト運輸">ヤマト運輸</option>
+                <option value="佐川急便">佐川急便</option>
+                <option value="日本郵便（クリックポスト）">日本郵便（クリックポスト）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-tracking">追跡・伝票番号</label>
+              <input type="text" id="f-tracking" class="input" placeholder="例：4912-3456-7890" />
+            </div>
+            <div class="field">
+              <label for="f-status">出荷ステータス</label>
+              <select id="f-status" class="select">
+                <option value="出荷待ち">出荷待ち</option>
+                <option value="入金確認待ち">入金確認待ち</option>
+                <option value="ピッキング中">ピッキング中</option>
+                <option value="出荷完了">出荷完了</option>
+                <option value="保留・要確認">保留・要確認</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="f-note">梱包指示・備考</label>
+              <textarea
+                id="f-note"
+                class="textarea"
+                placeholder="例：ギフト包装あり、納品書金額非表示"
+              ></textarea>
+            </div>
+            <div class="field full btn-row">
+              <button type="submit" class="btn btn-primary">💾 受注を保存</button>
+              <button type="button" class="btn" id="reset-form-btn">クリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section class="tab-panel hidden" id="panel-stock" data-panel="stock">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">📊 SKU別 簡易在庫・引当残数ボード</h2>
+              <p class="card-subtitle">
+                現在の実在庫から「出荷待ち・ピッキング中」の引当数を自動差し引きし、発注点を下回ると警告表示します。
+              </p>
+            </div>
+          </div>
+          <div class="item-list" id="stock-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・送り状CSV出力</h2>
+              <p class="card-subtitle">
+                ヤマトB2クラウドや佐川e飛伝への取り込み用たたき台CSVや、JSONバックアップを出力できます。
+              </p>
+            </div>
+          </div>
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>📊 受注・送り状用 CSVエクスポート</h3>
+              <p>受注一覧と伝票番号・梱包指示をUTF-8（BOM付）CSVでダウンロードします。</p>
+              <button type="button" class="btn btn-primary" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>💾 JSONバックアップ出力</h3>
+              <p>受注データとSKU在庫数を丸ごとJSON保存します。</p>
+              <button type="button" class="btn btn-accent" id="export-json-btn">
+                JSONを書き出す
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>📂 JSONバックアップから復元</h3>
+              <p>保存済みのJSONを読み込んでデータを復元します。</p>
+              <input
+                type="file"
+                id="import-json-input"
+                accept=".json,application/json"
+                class="input"
+              />
+            </div>
+            <div class="data-box">
+              <h3>🔄 サンプル復元・初期化</h3>
+              <p>デモ用サンプルに戻すか、全データを空に初期化します。</p>
+              <div class="btn-row">
+                <button type="button" class="btn" id="restore-sample-btn">サンプルに戻す</button>
+                <button type="button" class="btn btn-danger" id="clear-all-btn">
+                  全データ初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

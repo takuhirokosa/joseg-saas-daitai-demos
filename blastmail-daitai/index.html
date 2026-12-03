@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>顧客リスト分類・配信履歴＆開封管理表｜ブラストメール代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ブラストメール代替として使える顧客リスト分類・配信履歴＆開封管理表のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">ブラストメール代替・無料体験版</span>
+          <h1 class="brand-title">顧客リスト分類・配信履歴＆開封管理表</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ➕ 配信記録を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中</span>
+        <span id="record-count-text">配信 0件 ／ セグメント 0件</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        大量メールの高速一斉送信エンジン自体は含みませんが、顧客リスト分類・配信履歴・開封率／クリック率の振り返り台帳としてすぐにお試しいただけます。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          📨 配信履歴・開封率
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          ➕ 配信記録の登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          🏷️ 顧客リスト分類
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          ⚙️ データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">登録配信数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">平均開封率</div>
+            <div class="kpi-value is-primary" id="kpi-open-rate">0.0%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">平均クリック率</div>
+            <div class="kpi-value is-accent" id="kpi-click-rate">0.0%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">管理アドレス総数</div>
+            <div class="kpi-value is-success" id="kpi-list-total">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">一斉配信履歴＆開封・クリック実績</h2>
+              <p class="card-sub">
+                対象リスト・ステータス・件名キーワードで絞り込み、反応の良かった件名を振り返れます。
+              </p>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input type="text" id="filter-keyword" placeholder="件名・担当者・改善メモで検索..." />
+            <select id="filter-segment" aria-label="セグメント絞り込み"></select>
+            <select id="filter-status" aria-label="配信ステータス絞り込み">
+              <option value="">すべてのステータス</option>
+              <option value="配信済">配信済</option>
+              <option value="予約中">予約中</option>
+              <option value="下書き">下書き</option>
+            </select>
+          </div>
+
+          <div class="item-list" id="campaign-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-title">新規配信記録の登録</h2>
+              <p class="card-sub">
+                配信予定や実績（送信数・開封数・クリック数）を登録・更新します。
+              </p>
+            </div>
+          </div>
+
+          <form id="campaign-form" class="form-grid">
+            <input type="hidden" id="f-id" />
+            <div class="form-field full">
+              <label for="f-subject">メール件名（必須）</label>
+              <input
+                type="text"
+                id="f-subject"
+                required
+                placeholder="例：【12月のご案内】業務サブスク見直しチェックシート配布"
+              />
+            </div>
+            <div class="form-field">
+              <label for="f-segment">対象顧客リスト</label>
+              <select id="f-segment"></select>
+            </div>
+            <div class="form-field">
+              <label for="f-status">ステータス</label>
+              <select id="f-status">
+                <option value="配信済">配信済</option>
+                <option value="予約中">予約中</option>
+                <option value="下書き">下書き</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="f-date">配信日</label>
+              <input type="date" id="f-date" />
+            </div>
+            <div class="form-field">
+              <label for="f-owner">担当者</label>
+              <input type="text" id="f-owner" placeholder="例：広報・田中" />
+            </div>
+            <div class="form-field">
+              <label for="f-sent">送信件数</label>
+              <input type="number" id="f-sent" min="0" value="500" />
+            </div>
+            <div class="form-field">
+              <label for="f-opened">開封件数</label>
+              <input type="number" id="f-opened" min="0" value="180" />
+            </div>
+            <div class="form-field">
+              <label for="f-clicked">クリック件数</label>
+              <input type="number" id="f-clicked" min="0" value="35" />
+            </div>
+            <div class="form-field full">
+              <label for="f-memo">反応・改善メモ</label>
+              <textarea
+                id="f-memo"
+                placeholder="例：火曜10時配信で開封率38%と好調。件名に具体的な数字を入れたのが効いた。"
+              ></textarea>
+            </div>
+            <div class="form-field full">
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                  💾 配信記録を保存
+                </button>
+                <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">顧客リスト・セグメントの新規追加</h2>
+              <p class="card-sub">
+                取引先・休眠顧客・展示会名刺などの配信先リストを分類して管理します。
+              </p>
+            </div>
+          </div>
+
+          <form id="segment-form" class="form-grid">
+            <div class="form-field">
+              <label for="seg-name">セグメント名（必須）</label>
+              <input
+                type="text"
+                id="seg-name"
+                required
+                placeholder="例：既存取引先（月額契約中）"
+              />
+            </div>
+            <div class="form-field">
+              <label for="seg-count">登録アドレス件数</label>
+              <input type="number" id="seg-count" min="0" value="300" />
+            </div>
+            <div class="form-field">
+              <label for="seg-cadence">推奨配信頻度</label>
+              <input type="text" id="seg-cadence" placeholder="例：月2回（第1・第3水曜）" />
+            </div>
+            <div class="form-field">
+              <label for="seg-rule">抽出条件・運用ルール</label>
+              <input type="text" id="seg-rule" placeholder="例：オプトイン取得済・配信停止除外" />
+            </div>
+            <div class="form-field full">
+              <button type="submit" class="btn btn-primary">➕ セグメントを追加</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">登録済み顧客リスト分類</h2>
+          </div>
+          <div class="item-list" id="segment-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ書き出し・バックアップ・初期化</h2>
+              <p class="card-sub">
+                配信履歴と開封率データをCSVやJSONでローカルにバックアップ・復元できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>📊 Excel対応 CSVエクスポート</h3>
+              <p>配信履歴・開封率・クリック率をUTF-8（BOM付き）CSVで書き出します。</p>
+              <button type="button" class="btn btn-primary" id="btn-export-csv">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>💾 JSONバックアップ出力</h3>
+              <p>配信履歴と顧客セグメント定義をまとめてJSON保存します。</p>
+              <button type="button" class="btn" id="btn-export-json">JSONを保存</button>
+            </div>
+            <div class="data-box">
+              <h3>📂 JSONバックアップ復元</h3>
+              <p>保存済みのJSONファイルからデータを復元します。</p>
+              <input type="file" id="import-json-input" accept="application/json" />
+            </div>
+            <div class="data-box">
+              <h3>🔄 サンプル再投入・全初期化</h3>
+              <p>テスト後にサンプルへ戻す、または全件削除して最初から入力できます。</p>
+              <div class="btn-row">
+                <button type="button" class="btn" id="btn-reload-sample">サンプルを再投入</button>
+                <button type="button" class="btn btn-danger" id="btn-clear-all">
+                  全データを削除
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

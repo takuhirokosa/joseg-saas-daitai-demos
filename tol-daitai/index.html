@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>店舗・サロン予約＆顧客カルテ台帳｜TOL（トル）代替・動作体験版</title>
+    <meta
+      name="description"
+      content="TOL（トル）代替として使える店舗・サロン予約＆顧客カルテ台帳のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">TOL代替・無料体験版</span>
+          <h1 class="brand-title">店舗・サロン予約＆顧客カルテ台帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 新規予約を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span>💾 保存先：ブラウザ内（localStorage）に自動保存中・外部送信なし</span>
+        <span id="last-saved-label">自動保存ON</span>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません。
+        スマホからの公開予約受付や事前決済の本番運用にはクラウドDB連携が必要ですが、店頭予約と顧客カルテの一元管理のたたき台として自由にお試しいただけます。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list">📋 予約・カルテ一覧</button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ 予約・カルテ登録</button>
+        <button type="button" class="tab-btn" data-tab="master">🏷️ メニュー・担当設定</button>
+        <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+      </nav>
+
+      <!-- Tab 1 -->
+      <section class="tab-panel" id="panel-list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">総予約件数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">確定済（来店待ち）</div>
+            <div class="kpi-value is-primary" id="kpi-confirmed">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">来店完了</div>
+            <div class="kpi-value is-accent" id="kpi-done">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">予約売上見込</div>
+            <div class="kpi-value is-warning" id="kpi-sales">¥0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">予約＆顧客カルテ一覧</h2>
+              <p class="card-sub">お客様名・電話番号・カルテメモで瞬時に検索できます。</p>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input
+              type="text"
+              id="filter-search"
+              placeholder="🔍 顧客名・電話番号・カルテメモで検索..."
+            />
+            <select id="filter-status" aria-label="ステータス絞り込み">
+              <option value="">すべての状態</option>
+              <option value="確定済">確定済</option>
+              <option value="仮予約">仮予約</option>
+              <option value="来店済">来店済</option>
+              <option value="キャンセル">キャンセル</option>
+            </select>
+            <select id="filter-staff" aria-label="担当者絞り込み">
+              <option value="">すべての担当者</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>来店日時</th>
+                  <th>お客様・来店回数</th>
+                  <th>メニュー・金額</th>
+                  <th>担当</th>
+                  <th>顧客カルテメモ</th>
+                  <th>状態</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="list-tbody"></tbody>
+            </table>
+          </div>
+          <div class="mobile-cards" id="list-mobile"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2 -->
+      <section class="tab-panel hidden" id="panel-form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-title">新規予約・顧客カルテ登録</h2>
+              <p class="card-sub">予約情報と施術・接客時のカルテメモを1画面で登録できます。</p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="form-cancel-edit">
+              新規登録に戻る
+            </button>
+          </div>
+
+          <form id="booking-form">
+            <input type="hidden" id="f-id" />
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="f-date">来店日 *</label>
+                <input type="date" id="f-date" required />
+              </div>
+              <div class="form-group">
+                <label for="f-time">開始時刻 *</label>
+                <input type="time" id="f-time" required />
+              </div>
+              <div class="form-group">
+                <label for="f-customer">お客様名 *</label>
+                <input type="text" id="f-customer" placeholder="例：山田 花子" required />
+              </div>
+              <div class="form-group">
+                <label for="f-phone">電話番号</label>
+                <input type="tel" id="f-phone" placeholder="例：090-1234-5678" />
+              </div>
+              <div class="form-group">
+                <label for="f-menu">施術・サービスメニュー *</label>
+                <select id="f-menu" required></select>
+              </div>
+              <div class="form-group">
+                <label for="f-staff">担当スタッフ *</label>
+                <select id="f-staff" required></select>
+              </div>
+              <div class="form-group">
+                <label for="f-visits">累計来店回数</label>
+                <input type="number" id="f-visits" min="1" value="1" />
+              </div>
+              <div class="form-group">
+                <label for="f-status">予約ステータス</label>
+                <select id="f-status">
+                  <option value="確定済">確定済</option>
+                  <option value="仮予約">仮予約</option>
+                  <option value="来店済">来店済</option>
+                  <option value="キャンセル">キャンセル</option>
+                </select>
+              </div>
+              <div class="form-group full">
+                <label for="f-karte">顧客カルテメモ（好み・アレルギー・前回の履歴など）</label>
+                <textarea
+                  id="f-karte"
+                  placeholder="例：肩こり強め。ラベンダー精油が好み。次回は60分コースを提案予定。"
+                ></textarea>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-top: 14px">
+              <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                💾 予約とカルテを保存
+              </button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3 -->
+      <section class="tab-panel hidden" id="panel-master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">メニューマスタ</h2>
+                <p class="card-sub">メニュー名・所要時間（分）・料金（円）を自由に設定</p>
+              </div>
+            </div>
+            <ul class="master-list" id="menu-list"></ul>
+            <div class="master-add-row">
+              <input type="text" id="new-menu-name" placeholder="メニュー名（例：ヘッドスパ）" />
+              <input type="number" id="new-menu-min" placeholder="分" value="60" min="10" />
+              <input type="number" id="new-menu-price" placeholder="円" value="6600" min="0" />
+              <button type="button" class="btn btn-primary btn-sm" id="add-menu-btn">追加</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">担当スタッフマスタ</h2>
+                <p class="card-sub">指名や担当割当に使うスタッフ名を登録</p>
+              </div>
+            </div>
+            <ul class="master-list" id="staff-list"></ul>
+            <div class="master-add-row">
+              <input type="text" id="new-staff-name" placeholder="スタッフ名（例：佐藤 美咲）" />
+              <button type="button" class="btn btn-primary btn-sm" id="add-staff-btn">追加</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4 -->
+      <section class="tab-panel hidden" id="panel-data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・バックアップ</h2>
+              <p class="card-sub">
+                Excel用CSV出力、JSONバックアップ・復元、サンプルデータ初期化ができます。
+              </p>
+            </div>
+          </div>
+          <div class="data-actions-grid">
+            <div class="action-box">
+              <h3>📄 CSVファイル出力（Excel対応）</h3>
+              <p>予約と顧客カルテの一覧をUTF-8（BOM付き）CSVでダウンロードします。</p>
+              <button type="button" class="btn btn-primary btn-sm" id="export-csv-btn">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="action-box">
+              <h3>💾 JSONバックアップ保存</h3>
+              <p>メニュー・スタッフ設定を含む全データをJSON形式で保存します。</p>
+              <button type="button" class="btn btn-sm" id="export-json-btn">
+                JSONバックアップを保存
+              </button>
+            </div>
+            <div class="action-box">
+              <h3>📂 JSONバックアップ復元</h3>
+              <p>保存しておいたJSONファイルを読み込み、データを復元します。</p>
+              <input type="file" id="import-json-file" accept=".json" />
+            </div>
+            <div class="action-box">
+              <h3>🔄 サンプルデータに初期化</h3>
+              <p>現在のデータをリセットし、初期のサロン予約サンプルに戻します。</p>
+              <button type="button" class="btn btn-danger btn-sm" id="reset-sample-btn">
+                サンプルデータへ戻す
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

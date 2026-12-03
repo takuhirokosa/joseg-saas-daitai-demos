@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>案件別作業時間・稼働工数＆時給集計ボード（Toggl Track代替・体験版）</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Toggl Track 代替・体験版</span>
+          <h1 class="brand-title">案件別作業時間・稼働工数＆時給集計ボード</h1>
+        </div>
+        <div class="header-meta">ローカル保存のみ・外部送信なし</div>
+      </div>
+      <nav class="tab-bar" role="tablist" aria-label="メインナビゲーション">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="tab1">
+          ⏱️ タイマー＆稼働ログ
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab2">
+          ➕ 稼働時間の手動記録
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab3">
+          💰 案件別時給・単価設定
+        </button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab4">
+          ⚙️ データ管理
+        </button>
+      </nav>
+    </header>
+
+    <main class="app-main">
+      <!-- TAB 1: Live Timer & Logs -->
+      <section id="tab1" class="tab-panel active">
+        <div class="card timer-bar">
+          <div class="timer-inputs">
+            <select id="timerProject" aria-label="計測する案件"></select>
+            <input
+              type="text"
+              id="timerTask"
+              placeholder="いま取り組む作業内容を入力..."
+              aria-label="作業内容"
+            />
+            <select id="timerBillable" aria-label="請求区分">
+              <option value="true">請求対象</option>
+              <option value="false">社内・非請求</option>
+            </select>
+          </div>
+          <div class="timer-controls">
+            <div id="timerDisplay" class="timer-clock">00:00:00</div>
+            <button type="button" class="btn btn-primary" id="btnToggleTimer">▶ 計測開始</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="toolbar card">
+          <div class="filter-group">
+            <select id="filterProject" aria-label="案件絞り込み">
+              <option value="">すべての案件</option>
+            </select>
+            <select id="filterBillable" aria-label="請求区分絞り込み">
+              <option value="">すべての区分</option>
+              <option value="true">請求対象のみ</option>
+              <option value="false">社内・非請求のみ</option>
+            </select>
+            <input
+              type="search"
+              id="filterSearch"
+              placeholder="作業内容・担当者で検索..."
+              aria-label="キーワード検索"
+            />
+          </div>
+          <button type="button" class="btn btn-secondary" id="btnQuickManual">＋ 手動で記録</button>
+        </div>
+
+        <div id="logContainer" class="log-list"></div>
+      </section>
+
+      <!-- TAB 2: Manual Entry / Edit -->
+      <section id="tab2" class="tab-panel">
+        <div class="card">
+          <div class="section-head">
+            <h2 id="formHeading">稼働時間の手動記録</h2>
+            <button type="button" class="btn btn-ghost hidden" id="btnCancelEdit">
+              編集をキャンセル
+            </button>
+          </div>
+          <form id="entryForm" class="form-grid">
+            <input type="hidden" id="editId" />
+            <div class="form-row">
+              <div class="field">
+                <label for="fDate">作業日 <span class="req">必須</span></label>
+                <input type="date" id="fDate" required />
+              </div>
+              <div class="field">
+                <label for="fProject">案件名 <span class="req">必須</span></label>
+                <select id="fProject" required></select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="fTask">作業内容 <span class="req">必須</span></label>
+              <input
+                type="text"
+                id="fTask"
+                required
+                placeholder="例：トップページのデザイン修正・クライアント定例"
+              />
+            </div>
+
+            <div class="form-row form-row-3">
+              <div class="field">
+                <label for="fMember">担当者 <span class="req">必須</span></label>
+                <input type="text" id="fMember" required placeholder="例：佐々木 悠" />
+              </div>
+              <div class="field">
+                <label for="fMinutes">作業時間（分） <span class="req">必須</span></label>
+                <input type="number" id="fMinutes" min="1" step="5" value="60" required />
+              </div>
+              <div class="field">
+                <label for="fBillable">請求区分</label>
+                <select id="fBillable">
+                  <option value="true">請求対象</option>
+                  <option value="false">社内・非請求</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="fMemo">補足メモ</label>
+              <textarea
+                id="fMemo"
+                rows="3"
+                placeholder="請求書摘要に載せる内容や、工数超過の理由など"
+              ></textarea>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="btnSave">稼働ログを保存する</button>
+              <button type="reset" class="btn btn-ghost">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 3: Projects & Hourly Rate Summary -->
+      <section id="tab3" class="tab-panel">
+        <div class="card">
+          <h2>案件別の時間単価・月間予算＆稼働集計</h2>
+          <form id="projectForm" class="inline-form">
+            <input
+              type="text"
+              id="newProjName"
+              required
+              placeholder="案件名（例：D社 保守運用）"
+              aria-label="案件名"
+            />
+            <input
+              type="number"
+              id="newProjRate"
+              min="0"
+              step="500"
+              value="6000"
+              required
+              placeholder="時給単価(円)"
+              aria-label="時間単価（円）"
+            />
+            <input
+              type="number"
+              id="newProjBudget"
+              min="1"
+              step="1"
+              value="20"
+              required
+              placeholder="月予算(h)"
+              aria-label="月間予定工数（時間）"
+            />
+            <button type="submit" class="btn btn-primary">案件を追加</button>
+          </form>
+          <div id="projectSummary" class="project-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Data Management -->
+      <section id="tab4" class="tab-panel">
+        <div class="card">
+          <h2>データバックアップ・CSV出力・初期化</h2>
+          <p class="muted-note">
+            すべての稼働ログと単価マスタはブラウザ内（localStorage）にのみ保存され、外部サーバーへは送信されません。
+          </p>
+          <div class="data-actions-grid">
+            <div class="data-box">
+              <h3>請求・集計用 CSV出力</h3>
+              <p>日付・案件・担当者・作業時間・請求区分・換算金額をCSVで出力します。</p>
+              <button type="button" class="btn btn-primary" id="btnExportCsv">
+                CSVをダウンロード
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>JSONバックアップ出力</h3>
+              <p>稼働ログと案件単価設定を1つのJSONファイルに書き出します。</p>
+              <button type="button" class="btn btn-secondary" id="btnExportJson">
+                JSONを書き出す
+              </button>
+            </div>
+            <div class="data-box">
+              <h3>JSONから復元</h3>
+              <p>以前保存したJSONファイルを選択してデータを復元します。</p>
+              <label class="btn btn-secondary">
+                JSONファイルを選択
+                <input type="file" id="inputImportJson" accept=".json" hidden />
+              </label>
+            </div>
+            <div class="data-box">
+              <h3>サンプル再投入・初期化</h3>
+              <p>デモ用サンプルに戻すか、全ログを空にして新規計測を始めます。</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-ghost" id="btnResetSample">
+                  サンプルに戻す
+                </button>
+                <button type="button" class="btn btn-danger" id="btnClearAll">全ログ削除</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

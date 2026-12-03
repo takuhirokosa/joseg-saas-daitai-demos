@@ -71,3 +71,48 @@
   [AIマネタイズラボ＆無料オープンチャット「ジョセG開発室」](https://ob.ggvibeai.com/ai-monetize-lab)
 
 ※本リポジトリのコードは検証・学習・自社内改造の土台としてご自由にご活用いただけます（利用は自己責任・個別サポート対象外）。
+
+## 追加アプリ一覧（Batch 10〜19：40本追加・合計41本）
+
+| フォルダ | 対象ツール | アプリ概要 |
+| --- | --- | --- |
+| [makeleaps-daitai](./makeleaps-daitai/) | MakeLeaps | 見積・請求・入金ステータス管理台帳 |
+| [billone-daitai](./billone-daitai/) | Bill One | 受領請求書・支払予定＆承認管理台帳 |
+| [mazrica-daitai](./mazrica-daitai/) | Mazrica Sales（旧Senses） | 少人数向け営業案件パイプラインボード |
+| [sansan-daitai](./sansan-daitai/) | Sansan | 法人名刺・取引先コンタクト管理台帳 |
+| [tol-daitai](./tol-daitai/) | TOL（トル） | 店舗・サロン予約＆顧客カルテ台帳 |
+| [coubic-daitai](./coubic-daitai/) | Coubic（クービック） | 教室・レッスン予約＆回数券管理ボード |
+| [airshift-daitai](./airshift-daitai/) | Airシフト | スタッフシフト希望収集＆割当管理表 |
+| [smaregi-daitai](./smaregi-daitai/) | スマレジ | 小規模店舗向け日次売上・簡易在庫メモ台帳 |
+| [kaonavi-daitai](./kaonavi-daitai/) | カオナビ | 社員スキル・1on1面談・評価カルテ台帳 |
+| [herp-daitai](./herp-daitai/) | HERP Hire | 採用候補者・選考進捗管理ボード |
+| [airwork-daitai](./airwork-daitai/) | Airワーク 採用管理 | 求人応募者・面接日程＆合否管理台帳 |
+| [touchontime-daitai](./touchontime-daitai/) | Touch On Time | 少人数向け出退勤・打刻＆残業集計台帳 |
+| [teachme-biz-daitai](./teachme-biz-daitai/) | Teachme Biz | ステップ形式の業務マニュアル作成・共有帳 |
+| [esa-daitai](./esa-daitai/) | esa | チーム向けMarkdownナレッジ＆議事録Wiki |
+| [kibela-daitai](./kibela-daitai/) | Kibela | 社内ドキュメント・ノウハウ共有ボード |
+| [stock-daitai](./stock-daitai/) | Stock | 案件別ノート＆タスク一元管理ボード |
+| [questant-daitai](./questant-daitai/) | Questant | アンケート作成・回答集計ダッシュボード |
+| [surveymonkey-daitai](./surveymonkey-daitai/) | SurveyMonkey | 顧客満足度・NPS調査＆回答集計ボード |
+| [peatix-daitai](./peatix-daitai/) | Peatix | セミナー・勉強会申込＆出席管理台帳 |
+| [connpass-daitai](./connpass-daitai/) | connpass | イベント開催・参加者受付＆アンケート台帳 |
+| [intercom-daitai](./intercom-daitai/) | Intercom | 顧客サポート受信箱＆FAQナレッジ台帳 |
+| [freshdesk-daitai](./freshdesk-daitai/) | Freshdesk | チケット管理・対応ステータス＆SLAボード |
+| [yaritori-daitai](./yaritori-daitai/) | yaritori | 共有メール対応・二重返信防止ボード |
+| [maildealer-daitai](./maildealer-daitai/) | メールディーラー | 問い合わせメール担当者割当＆進捗台帳 |
+| [myasp-daitai](./myasp-daitai/) | MyASP（マイスピー） | メルマガ読者・ステップ配信設計台帳 |
+| [blastmail-daitai](./blastmail-daitai/) | ブラストメール | 顧客リスト分類・配信履歴＆開封管理表 |
+| [bownow-daitai](./bownow-daitai/) | BowNow | 見込み客スコアリング＆商談化管理ボード |
+| [satori-daitai](./satori-daitai/) | SATORI | リード獲得経路・ナーチャリング管理台帳 |
+| [monday-daitai](./monday-daitai/) | monday.com | プロジェクト進捗・工数＆ステータスボード |
+| [clickup-daitai](./clickup-daitai/) | ClickUp | タスク・優先度・期限の一元管理ボード |
+| [wrike-daitai](./wrike-daitai/) | Wrike | 案件スケジュール・マイルストーン管理表 |
+| [toggl-daitai](./toggl-daitai/) | Toggl Track | 案件別作業時間・稼働工数＆時給集計ボード |
+| [hubble-daitai](./hubble-daitai/) | Hubble | 契約書バージョン・更新期限アラート台帳 |
+| [conpass-daitai](./conpass-daitai/) | ConPass | 契約書保管・自動更新チェック管理表 |
+| [josys-daitai](./josys-daitai/) | ジョーシス | 社内PC・IT機器＆SaaSアカウント棚卸し台帳 |
+| [logiless-daitai](./logiless-daitai/) | LOGILESS | 小規模EC向け受注・出荷ステータス管理台帳 |
+| [airtable-daitai](./airtable-daitai/) | Airtable | ノーコードリレーショナル業務DBボード |
+| [glide-daitai](./glide-daitai/) | Glide | スマホ対応・現場報告＆日報アプリ台帳 |
+| [spir-daitai](./spir-daitai/) | Spir（スピア） | チーム日程調整・空き枠共有＆商談管理ボード |
+| [garoon-daitai](./garoon-daitai/) | サイボウズ Garoon | 社内掲示板・回覧板＆設備予約ポータル |

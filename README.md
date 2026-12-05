@@ -123,11 +123,11 @@
 
 ひとりで使う前提の、個人起業家・フリーランス向けの代替アプリです。
 
-| フォルダ（ソースコード） | 対象ツール | アプリ概要 |
-| --- | --- | --- |
-| [nittei-chosei-kojin-daitai](./nittei-chosei-kojin-daitai/) | Calendly / TimeRex | 日程調整・予約ページ ひとり用 |
-| [form-kojin-daitai](./form-kojin-daitai/) | Tally / Typeform | 申込フォーム作成・回答管理 |
-| [seikyusho-kojin-daitai](./seikyusho-kojin-daitai/) | Misoca / MakeLeaps / board | フリーランス請求書台帳 |
+| フォルダ（ソースコード） | 対象ツール | アプリ概要 | ブラウザ体験版 |
+| --- | --- | --- | --- |
+| [nittei-chosei-kojin-daitai](./nittei-chosei-kojin-daitai/) | Calendly / TimeRex | 日程調整・予約ページ ひとり用 | [体験版を開く](https://ob.ggvibeai.com/static/demo/nittei-chosei-kojin-daitai/) |
+| [form-kojin-daitai](./form-kojin-daitai/) | Tally / Typeform | 申込フォーム作成・回答管理 | [体験版を開く](https://ob.ggvibeai.com/static/demo/form-kojin-daitai/) |
+| [seikyusho-kojin-daitai](./seikyusho-kojin-daitai/) | Misoca / MakeLeaps / board | フリーランス請求書台帳 | [体験版を開く](https://ob.ggvibeai.com/static/demo/seikyusho-kojin-daitai/) |
 
 ---
 

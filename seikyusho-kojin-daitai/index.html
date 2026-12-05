@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>フリーランス請求書台帳（Misoca・MakeLeaps・board代替・体験版）</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header no-print">
+      <div class="header-inner">
+        <div>
+          <span class="badge">Misoca / MakeLeaps / board 代替・体験版</span>
+          <h1>フリーランス請求書台帳</h1>
+        </div>
+        <span class="pill">ブラウザ内保存</span>
+      </div>
+      <p class="notice">
+        ブラウザ内の体験版です。入力内容はこの端末のブラウザ（localStorage）だけに保存され、外部へは送信されません。
+      </p>
+      <nav class="tab-bar" role="tablist" aria-label="メイン">
+        <button class="tab-btn active" data-tab="tabList" type="button">書類一覧</button>
+        <button class="tab-btn" data-tab="tabEdit" type="button">作成・編集</button>
+        <button class="tab-btn" data-tab="tabClients" type="button">取引先</button>
+        <button class="tab-btn" data-tab="tabSales" type="button">月別売上</button>
+        <button class="tab-btn" data-tab="tabData" type="button">自分情報・データ</button>
+      </nav>
+    </header>
+
+    <main class="app-main no-print">
+      <section id="tabList" class="tab-panel active">
+        <div class="kpi-grid">
+          <div class="kpi">
+            <span>見積中（税込）</span><strong id="kpiEst">¥0</strong
+            ><small id="kpiEstN">0件</small>
+          </div>
+          <div class="kpi accent">
+            <span>請求済・未入金</span><strong id="kpiBill">¥0</strong
+            ><small id="kpiBillN">0件</small>
+          </div>
+          <div class="kpi ok">
+            <span>入金済（今月）</span><strong id="kpiPaid">¥0</strong
+            ><small id="kpiPaidN">0件</small>
+          </div>
+          <div class="kpi danger">
+            <span>期限超過</span><strong id="kpiOver">¥0</strong><small id="kpiOverN">0件</small>
+          </div>
+        </div>
+        <div class="card">
+          <div class="filters">
+            <label class="grow"
+              >検索（書類番号・取引先・件名）
+              <input type="search" id="q" placeholder="例：ロゴ制作 / INV-" />
+            </label>
+            <label
+              >種類
+              <select id="fType">
+                <option value="ALL">すべて</option>
+                <option value="estimate">見積書</option>
+                <option value="invoice">請求書</option>
+              </select>
+            </label>
+            <label
+              >状態
+              <select id="fStatus">
+                <option value="ALL">すべて</option>
+                <option value="OVERDUE">期限超過のみ</option>
+                <option value="作成中">作成中</option>
+                <option value="送付済">送付済</option>
+                <option value="受注">受注（見積）</option>
+                <option value="失注">失注（見積）</option>
+                <option value="入金済">入金済</option>
+              </select>
+            </label>
+          </div>
+          <div class="card-head">
+            <h2>書類一覧</h2>
+            <button type="button" class="btn primary" id="newDocBtn">＋ 新規書類</button>
+          </div>
+          <div id="docList" class="doc-list"></div>
+        </div>
+      </section>
+
+      <section id="tabEdit" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2 id="formTitle">書類の新規作成</h2>
+            <button type="button" class="btn ghost hidden" id="cancelEdit">編集をやめる</button>
+          </div>
+          <form id="docForm" novalidate>
+            <input type="hidden" id="editId" />
+            <div class="grid2">
+              <label
+                >種類
+                <select id="fdType">
+                  <option value="estimate">見積書</option>
+                  <option value="invoice">請求書</option>
+                </select>
+              </label>
+              <label
+                >書類番号
+                <input type="text" id="fdNo" placeholder="INV-2026-001" />
+              </label>
+              <label
+                >取引先
+                <select id="fdClient"></select>
+              </label>
+              <label
+                >状態
+                <select id="fdStatus"></select>
+              </label>
+              <label
+                >件名
+                <input type="text" id="fdSubject" placeholder="例：ロゴデザイン制作" />
+              </label>
+              <label
+                >発行日
+                <input type="date" id="fdIssue" />
+              </label>
+              <label id="dueLabel"
+                >支払期限（請求書）／有効期限（見積書）
+                <input type="date" id="fdDue" />
+              </label>
+              <label
+                >備考
+                <input type="text" id="fdMemo" placeholder="例：振込手数料はご負担ください" />
+              </label>
+            </div>
+            <h3>明細</h3>
+            <div class="items-head" aria-hidden="true">
+              <span>品名</span><span>数量</span><span>単価（税抜）</span><span>税率</span
+              ><span>金額</span><span></span>
+            </div>
+            <div id="items"></div>
+            <button type="button" class="btn ghost" id="addItem">＋ 明細を追加</button>
+            <div class="sum-box" id="sumBox"></div>
+            <p class="err" id="formErr" role="alert"></p>
+            <div class="btn-row">
+              <button type="submit" class="btn primary" id="saveBtn">保存する</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section id="tabClients" class="tab-panel">
+        <div class="card">
+          <h2 id="clientFormTitle">取引先の登録</h2>
+          <form id="clientForm" novalidate>
+            <input type="hidden" id="cEditId" />
+            <div class="grid2">
+              <label
+                >取引先名
+                <input type="text" id="cName" placeholder="例：株式会社みなと食堂" />
+              </label>
+              <label
+                >敬称
+                <select id="cHonor">
+                  <option>御中</option>
+                  <option>様</option>
+                </select>
+              </label>
+              <label
+                >住所
+                <input type="text" id="cAddr" />
+              </label>
+              <label
+                >支払サイトの目安
+                <input type="text" id="cTerm" placeholder="例：月末締め翌月末払い" />
+              </label>
+            </div>
+            <p class="err" id="clientErr" role="alert"></p>
+            <div class="btn-row">
+              <button type="submit" class="btn primary" id="clientSave">登録する</button>
+              <button type="button" class="btn ghost hidden" id="clientCancel">編集をやめる</button>
+            </div>
+          </form>
+        </div>
+        <div class="card">
+          <h2>取引先一覧</h2>
+          <div id="clientList" class="doc-list"></div>
+        </div>
+      </section>
+
+      <section id="tabSales" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>月別売上（請求書の発行月ベース）</h2>
+            <label class="inline"
+              >年
+              <select id="salesYear"></select>
+            </label>
+          </div>
+          <p class="hint">請求書のみ集計します。見積書は含みません。金額は税込合計です。</p>
+          <div id="salesChart" class="chart"></div>
+          <div class="table-wrap">
+            <table class="tbl" id="salesTable"></table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tabData" class="tab-panel">
+        <div class="card">
+          <h2>自分の情報（請求書の発行元）</h2>
+          <form id="meForm" novalidate>
+            <div class="grid2">
+              <label>屋号・氏名<input type="text" id="meName" /></label>
+              <label>住所<input type="text" id="meAddr" /></label>
+              <label
+                >インボイス登録番号（T＋13桁）
+                <input type="text" id="meReg" placeholder="T1234567890123（未登録なら空欄）" />
+              </label>
+              <label
+                >端数処理（税額）
+                <select id="meRound">
+                  <option value="floor">切り捨て</option>
+                  <option value="round">四捨五入</option>
+                  <option value="ceil">切り上げ</option>
+                </select>
+              </label>
+              <label class="span2">振込先<input type="text" id="meBank" /></label>
+            </div>
+            <div class="warn">
+              登録番号の入力欄は体験用です。この画面の請求書が適格請求書の要件を満たす保証はありません。登録番号の正誤・必要な記載事項・保存方法の最終確認は、ご自身の責任で国税庁の案内や税理士に確認してください。
+            </div>
+            <p class="err" id="meErr" role="alert"></p>
+            <div class="btn-row"><button type="submit" class="btn primary">保存する</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <h2>データ管理</h2>
+          <div class="btn-row wrap">
+            <button type="button" class="btn" id="csvBtn">CSVを書き出す</button>
+            <button type="button" class="btn" id="jsonBtn">JSONバックアップ</button>
+            <label class="btn file"
+              >JSONを復元<input type="file" id="jsonFile" accept="application/json" hidden
+            /></label>
+            <button type="button" class="btn" id="sampleBtn">サンプルに戻す</button>
+            <button type="button" class="btn danger" id="resetBtn">全データを初期化</button>
+          </div>
+          <p class="hint" id="dataMsg" role="status"></p>
+        </div>
+      </section>
+    </main>
+
+    <div id="previewWrap" class="preview-wrap hidden no-print-bg">
+      <div class="preview-bar no-print">
+        <button type="button" class="btn primary" id="printBtn">印刷／PDF保存</button>
+        <button type="button" class="btn" id="closePreview">閉じる</button>
+        <span class="hint">印刷ダイアログで「PDFに保存」を選ぶとPDFになります。</span>
+      </div>
+      <article id="paper" class="paper"></article>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>申込フォーム作成・回答管理（Tally / Typeform代替・体験版）</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Tally / Typeform代替・体験版</span>
+          <h1 class="brand-title">申込フォーム作成・回答管理</h1>
+        </div>
+        <span class="save-pill" id="saveStatus">ブラウザ内に保存中</span>
+      </div>
+      <nav class="tab-bar" role="tablist" aria-label="メインナビゲーション">
+        <button class="tab-btn active" data-tab="tab1" role="tab" aria-selected="true">
+          フォーム作成
+        </button>
+        <button class="tab-btn" data-tab="tab2" role="tab" aria-selected="false">回答画面</button>
+        <button class="tab-btn" data-tab="tab3" role="tab" aria-selected="false">回答一覧</button>
+        <button class="tab-btn" data-tab="tab4" role="tab" aria-selected="false">データ管理</button>
+      </nav>
+    </header>
+
+    <main class="app-main">
+      <p class="notice" id="topNotice">
+        <strong>ブラウザ内の体験版です。</strong
+        >入力した内容はこのブラウザの中にだけ保存され、メール通知も外部への送信もされません。公開URLも発行されません。
+      </p>
+
+      <!-- Tab 1: フォーム作成 -->
+      <section id="tab1" class="tab-panel active">
+        <div class="card">
+          <div class="card-head">
+            <h2>フォームの基本設定</h2>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="formTitle">フォームのタイトル</label>
+              <input type="text" id="formTitle" maxlength="60" />
+            </div>
+            <div class="field">
+              <label for="formDesc">説明文（回答画面の上に表示）</label>
+              <textarea id="formDesc" rows="2" maxlength="200"></textarea>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="formSubmit">送信ボタンの文字</label>
+                <input type="text" id="formSubmit" maxlength="20" />
+              </div>
+              <div class="field">
+                <label for="formThanks">送信後のメッセージ</label>
+                <input type="text" id="formThanks" maxlength="80" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>質問項目（<span id="fieldCount">0</span>件）</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="addFieldBtn">
+              ＋ 項目を追加
+            </button>
+          </div>
+
+          <div class="editor hidden" id="fieldEditor">
+            <h3 id="editorHeading">項目を追加</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label for="fLabel">質問文</label>
+                <input type="text" id="fLabel" maxlength="60" placeholder="例：お名前" />
+              </div>
+              <div class="form-row-2">
+                <div class="field">
+                  <label for="fType">入力の種類</label>
+                  <select id="fType">
+                    <option value="short">短い文章</option>
+                    <option value="long">長い文章</option>
+                    <option value="select">選択（1つだけ選ぶ）</option>
+                    <option value="multi">複数選択（いくつでも）</option>
+                    <option value="email">メールアドレス</option>
+                    <option value="date">日付</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fHelp">補足文（任意）</label>
+                  <input
+                    type="text"
+                    id="fHelp"
+                    maxlength="80"
+                    placeholder="例：ご都合のよい日をお選びください"
+                  />
+                </div>
+              </div>
+              <div class="field hidden" id="fOptionsWrap">
+                <label for="fOptions">選択肢（1行に1つ）</label>
+                <textarea
+                  id="fOptions"
+                  rows="4"
+                  placeholder="ホームページ制作&#10;SNS運用&#10;その他"
+                ></textarea>
+              </div>
+              <label class="check-line">
+                <input type="checkbox" id="fRequired" />
+                <span>必須項目にする（未入力だと送信できません）</span>
+              </label>
+              <p class="form-error hidden" id="editorError" role="alert"></p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary" id="saveFieldBtn">
+                  この内容で保存
+                </button>
+                <button type="button" class="btn btn-ghost" id="cancelFieldBtn">キャンセル</button>
+              </div>
+            </div>
+          </div>
+
+          <ol class="field-list" id="fieldList"></ol>
+          <div class="empty hidden" id="fieldEmpty">
+            <p>質問項目がありません。「＋ 項目を追加」から作るか、サンプルを復旧してください。</p>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="restore-sample">
+              サンプルを復旧する
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 回答画面 -->
+      <section id="tab2" class="tab-panel">
+        <p class="hint">
+          お客さんに見えるフォームのイメージです。実際に入力して送信すると、「回答一覧」へ追加されます（このブラウザの中だけ）。
+        </p>
+        <div class="public-frame">
+          <div class="public-card" id="publicCard"></div>
+        </div>
+      </section>
+
+      <!-- Tab 3: 回答一覧 -->
+      <section id="tab3" class="tab-panel">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">回答数（合計）</span>
+            <strong class="kpi-value" id="kpiTotal">0</strong>
+            <span class="kpi-sub">件</span>
+          </div>
+          <div class="kpi-card accent">
+            <span class="kpi-label">今日の回答</span>
+            <strong class="kpi-value" id="kpiToday">0</strong>
+            <span class="kpi-sub">件</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">直近7日間</span>
+            <strong class="kpi-value" id="kpiWeek">0</strong>
+            <span class="kpi-sub">件</span>
+          </div>
+          <div class="kpi-card success">
+            <span class="kpi-label">最新の回答</span>
+            <strong class="kpi-value small" id="kpiLatest">なし</strong>
+            <span class="kpi-sub">&nbsp;</span>
+          </div>
+        </div>
+
+        <div class="card" id="tallyCard">
+          <div class="card-head">
+            <h2>選択式の質問の集計</h2>
+          </div>
+          <div id="tallyBody"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>回答の一覧</h2>
+            <button type="button" class="btn btn-primary btn-sm" id="csvBtn">
+              回答をCSVでダウンロード
+            </button>
+          </div>
+          <div class="table-wrap" id="respWrap"></div>
+          <div class="empty hidden" id="respEmpty">
+            <p>回答はまだありません。「回答画面」タブで送信するとここに並びます。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section id="tab4" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>バックアップ（JSON）</h2>
+          </div>
+          <p class="hint">
+            ブラウザの履歴やサイトデータを消すと、体験版のデータも消えます。大事な内容は書き出しておいてください。
+          </p>
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost" id="exportJsonBtn">JSONで書き出す</button>
+            <label class="btn btn-ghost file-btn" for="importJsonInput">JSONから復元する</label>
+            <input
+              type="file"
+              id="importJsonInput"
+              accept="application/json,.json"
+              class="hidden"
+            />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>データのリセット</h2>
+          </div>
+          <div class="reset-grid">
+            <div class="reset-item">
+              <strong>回答だけ全部削除</strong>
+              <p>フォームの項目は残し、集まった回答をすべて消します。</p>
+              <button type="button" class="btn btn-danger" id="clearRespBtn">回答を全削除</button>
+            </div>
+            <div class="reset-item">
+              <strong>全部を空にする（初期化）</strong>
+              <p>項目も回答もすべて消します。0件の状態から作り直したい時に使います。</p>
+              <button type="button" class="btn btn-danger" id="resetAllBtn">全部を空にする</button>
+            </div>
+            <div class="reset-item">
+              <strong>サンプルに戻す</strong>
+              <p>個別相談の申込フォームとサンプル回答に上書きします。</p>
+              <button type="button" class="btn btn-ghost" id="sampleBtn">サンプルを復旧する</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <div
+      class="modal-backdrop hidden"
+      id="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modalMsg"
+    >
+      <div class="modal-box">
+        <p id="modalMsg"></p>
+        <div class="btn-row modal-actions">
+          <button type="button" class="btn btn-ghost" id="modalCancel">キャンセル</button>
+          <button type="button" class="btn btn-danger" id="modalOk">実行する</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>日程調整・予約ページ ひとり用（Calendly / TimeRex代替・体験版）</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Calendly / TimeRex代替・体験版</span>
+          <h1 class="brand-title">日程調整・予約ページ（ひとり用）</h1>
+        </div>
+        <span class="save-pill" id="saveStatus">ローカル保存中</span>
+      </div>
+      <nav class="tab-bar" role="tablist" aria-label="メインナビゲーション">
+        <button class="tab-btn active" data-tab="tab1" role="tab" aria-selected="true">
+          予約一覧
+        </button>
+        <button class="tab-btn" data-tab="tab2" role="tab" aria-selected="false">空き枠設定</button>
+        <button class="tab-btn" data-tab="tab3" role="tab" aria-selected="false">予約ページ</button>
+        <button class="tab-btn" data-tab="tab4" role="tab" aria-selected="false">データ管理</button>
+      </nav>
+    </header>
+
+    <div class="notice" role="note">
+      <strong>体験版のご注意：</strong
+      >このURLをお客様へ送っても届きません。ブラウザ内だけで動く体験版で、データはこの端末の中（localStorage）にだけ保存され、外部へは一切送信されません。
+    </div>
+
+    <main class="app-main">
+      <!-- Tab1: 予約一覧 -->
+      <section id="tab1" class="tab-panel active">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">これからの予約</span>
+            <strong class="kpi-value" id="kpiUpcoming">0件</strong>
+          </div>
+          <div class="kpi-card accent">
+            <span class="kpi-label">今日・明日</span>
+            <strong class="kpi-value" id="kpiSoon">0件</strong>
+          </div>
+          <div class="kpi-card danger">
+            <span class="kpi-label">キャンセル</span>
+            <strong class="kpi-value" id="kpiCancel">0件</strong>
+          </div>
+        </div>
+        <div class="card filter-row">
+          <div class="field grow">
+            <label for="searchInput">検索（名前・連絡先・メモ）</label>
+            <input type="search" id="searchInput" placeholder="例：山田 / @example.com" />
+          </div>
+          <div class="field">
+            <label for="statusFilter">状態</label>
+            <select id="statusFilter">
+              <option value="ALL">すべて</option>
+              <option value="確定">確定</option>
+              <option value="キャンセル">キャンセル</option>
+            </select>
+          </div>
+        </div>
+        <div id="bookingList" class="list"></div>
+        <p class="hint">
+          予約を手で足すときは「予約ページ」タブから、お客様の画面と同じ流れで登録できます。
+        </p>
+      </section>
+
+      <!-- Tab2: 空き枠設定 -->
+      <section id="tab2" class="tab-panel">
+        <div class="card">
+          <h2 class="section-title">予約メニューの基本設定</h2>
+          <div class="form-grid">
+            <div class="field">
+              <label for="setTitle">メニュー名</label>
+              <input type="text" id="setTitle" maxlength="40" />
+            </div>
+            <div class="field">
+              <label for="setHost">あなたのお名前</label>
+              <input type="text" id="setHost" maxlength="30" />
+            </div>
+            <div class="field">
+              <label for="setPlace">場所・会議URL</label>
+              <input
+                type="text"
+                id="setPlace"
+                maxlength="120"
+                placeholder="例：Zoom（前日までにURLをお送りします）"
+              />
+            </div>
+            <div class="field">
+              <label for="setLead">何日先まで受け付けるか</label>
+              <input type="number" id="setLead" min="1" max="60" />
+            </div>
+          </div>
+          <button class="btn primary" id="btnSaveSettings" type="button">基本設定を保存</button>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title" id="ruleFormTitle">空き枠ルールを追加</h2>
+          <form id="ruleForm" novalidate>
+            <input type="hidden" id="ruleId" />
+            <div class="field">
+              <span class="label-like">受け付ける曜日</span>
+              <div class="day-row" id="dayRow"></div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="ruleStart">開始時刻</label>
+                <input type="time" id="ruleStart" value="10:00" />
+              </div>
+              <div class="field">
+                <label for="ruleEnd">終了時刻</label>
+                <input type="time" id="ruleEnd" value="17:00" />
+              </div>
+              <div class="field">
+                <label for="ruleLen">1枠の長さ（分）</label>
+                <select id="ruleLen">
+                  <option value="15">15分</option>
+                  <option value="30">30分</option>
+                  <option value="45">45分</option>
+                  <option value="60">60分</option>
+                  <option value="90">90分</option>
+                  <option value="120">120分</option>
+                </select>
+              </div>
+            </div>
+            <p class="form-error" id="ruleError" role="alert"></p>
+            <div class="btn-row">
+              <button class="btn primary" type="submit" id="btnRuleSubmit">ルールを追加</button>
+              <button class="btn" type="button" id="btnRuleCancel">編集をやめる</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">登録中の空き枠ルール</h2>
+          <div id="ruleList" class="list"></div>
+        </div>
+      </section>
+
+      <!-- Tab3: 予約ページ -->
+      <section id="tab3" class="tab-panel">
+        <div class="booking-page card">
+          <p class="bp-host" id="bpHost"></p>
+          <h2 class="bp-title" id="bpTitle"></h2>
+          <p class="bp-meta" id="bpMeta"></p>
+
+          <div id="bpStep1">
+            <h3 class="step-title">1. 日にちを選ぶ</h3>
+            <div id="bpDays" class="day-grid"></div>
+            <h3 class="step-title">2. 時間を選ぶ</h3>
+            <div id="bpSlots" class="slot-grid"></div>
+          </div>
+
+          <form id="bpForm" class="hidden" novalidate>
+            <h3 class="step-title">3. お名前と連絡先を入力</h3>
+            <p class="chosen" id="bpChosen"></p>
+            <div class="field">
+              <label for="bpName">お名前（必須）</label>
+              <input type="text" id="bpName" maxlength="40" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="bpContact">メールアドレスまたはLINE名（必須）</label>
+              <input type="text" id="bpContact" maxlength="80" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="bpMemo">ご相談内容（任意）</label>
+              <textarea id="bpMemo" rows="3" maxlength="300"></textarea>
+            </div>
+            <p class="form-error" id="bpError" role="alert"></p>
+            <div class="btn-row">
+              <button class="btn primary" type="submit" id="bpSubmit">
+                この内容で予約を確定する
+              </button>
+              <button class="btn" type="button" id="bpBack">日時を選び直す</button>
+            </div>
+          </form>
+
+          <div id="bpDone" class="done hidden">
+            <h3 class="step-title">予約が確定しました（体験版）</h3>
+            <p id="bpDoneText"></p>
+            <div class="btn-row" id="bpDoneActions"></div>
+            <button class="btn" type="button" id="bpAgain">続けて別の予約を登録する</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab4: データ管理 -->
+      <section id="tab4" class="tab-panel">
+        <div class="card">
+          <h2 class="section-title">書き出し</h2>
+          <div class="btn-row">
+            <button class="btn" type="button" id="btnCsv">予約一覧をCSVで保存</button>
+            <button class="btn" type="button" id="btnIcsAll">
+              確定中の予約を.icsでまとめて保存
+            </button>
+            <button class="btn" type="button" id="btnBackup">全データをJSONで保存</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2 class="section-title">バックアップから復元</h2>
+          <input type="file" id="fileRestore" accept="application/json,.json" />
+          <p class="hint">復元すると今のデータは置き換わります。実行前に確認が出ます。</p>
+        </div>
+        <div class="card danger-zone">
+          <h2 class="section-title">初期化・サンプル復旧</h2>
+          <div class="btn-row">
+            <button class="btn danger" type="button" id="btnClear">
+              全データを削除する（0件にする）
+            </button>
+            <button class="btn" type="button" id="btnSample">サンプルデータを復旧する</button>
+          </div>
+          <p class="hint">どちらも実行前に確認ダイアログが出ます。</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- 予約の編集ダイアログ（自作モーダル） -->
+    <div
+      id="editModal"
+      class="modal hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="editTitle"
+    >
+      <form class="modal-box" id="editForm" novalidate>
+        <h2 id="editTitle" class="section-title">予約の内容を編集</h2>
+        <input type="hidden" id="editId" />
+        <div class="form-grid">
+          <div class="field">
+            <label for="editDate">日付</label>
+            <input type="date" id="editDate" />
+          </div>
+          <div class="field">
+            <label for="editTime">開始時刻</label>
+            <input type="time" id="editTime" />
+          </div>
+          <div class="field">
+            <label for="editLen">長さ（分）</label>
+            <input type="number" id="editLen" min="5" max="480" step="5" />
+          </div>
+          <div class="field">
+            <label for="editName">お名前</label>
+            <input type="text" id="editName" maxlength="40" />
+          </div>
+          <div class="field">
+            <label for="editContact">連絡先</label>
+            <input type="text" id="editContact" maxlength="80" />
+          </div>
+          <div class="field">
+            <label for="editStatus">状態</label>
+            <select id="editStatus">
+              <option value="確定">確定</option>
+              <option value="キャンセル">キャンセル</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="editMemo">メモ</label>
+          <textarea id="editMemo" rows="3" maxlength="300"></textarea>
+        </div>
+        <p class="form-error" id="editError" role="alert"></p>
+        <div class="btn-row">
+          <button class="btn primary" type="submit">保存する</button>
+          <button class="btn" type="button" id="editCancel">閉じる</button>
+        </div>
+      </form>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

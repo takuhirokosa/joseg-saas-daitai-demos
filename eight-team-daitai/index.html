@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>社内名刺共有・取引先連絡帳＆営業メモボード｜Eight Team代替・体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Eight Team代替・体験版</span>
+          <h1 class="brand-title">社内名刺共有・取引先連絡帳＆営業メモボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 名刺・メモを登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）自動保存
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm hidden" id="storage-reconnect-btn">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="storage-open-data-btn">
+            データ管理・保存設定
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        入力した名刺情報・社内共有メモ・マスタはすべてお使いのブラウザ内（または連携したPCフォルダ）に完結して保存され、外部サーバーへ送信されません。URLを他メンバーへ共有してもデータは自動同期されないため、共有・バックアップには「4.
+        データ管理」タブのフォルダ自動保存またはJSON／CSV出力をご利用ください。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="画面切り替え">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+          id="tab-btn-list"
+        >
+          1. 共有名刺・連絡帳
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="form"
+          id="tab-btn-form"
+        >
+          2. 名刺・営業メモ登録
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="master"
+          id="tab-btn-master"
+        >
+          3. タグ・社内メンバー設定
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="data"
+          id="tab-btn-data"
+        >
+          4. データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 共有名刺・連絡帳 -->
+      <section class="tab-panel" id="panel-list" data-panel="list" role="tabpanel">
+        <div class="kpi-grid" aria-label="名刺共有サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">共有名刺数</div>
+            <div class="kpi-value is-primary" id="kpi-total-cards">0枚</div>
+            <div class="kpi-sub" id="kpi-total-companies">取引先 0社</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">決裁者・キーマン</div>
+            <div class="kpi-value is-accent" id="kpi-decision-count">0名</div>
+            <div class="kpi-sub">役員・代表・決裁タグ</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">要フォロー（未連絡）</div>
+            <div class="kpi-value is-warning" id="kpi-unfollowed-count">0名</div>
+            <div class="kpi-sub">お礼・初回連絡待ち</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">案内メール配信OK</div>
+            <div class="kpi-value is-success" id="kpi-optin-count">0名</div>
+            <div class="kpi-sub" id="kpi-month-sub">商談化 0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">社内名刺の検索・絞り込み</h2>
+              <p class="card-subtitle">
+                会社名・氏名・部署・営業メモで横断検索し、ワンクリックでフォロー状況を更新できます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="filter-reset-btn">
+              絞り込みをリセット
+            </button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-search">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-search"
+                placeholder="会社名・氏名・部署・メール・メモで検索"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-tag">関係性タグ</label>
+              <select id="filter-tag">
+                <option value="">すべてのタグ</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-holder">名刺所有者（自社）</label>
+              <select id="filter-holder">
+                <option value="">すべての社内メンバー</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-follow">フォロー状況</label>
+              <select id="filter-follow">
+                <option value="">すべて</option>
+                <option value="未連絡">未連絡</option>
+                <option value="お礼済">お礼済</option>
+                <option value="商談化">商談化</option>
+                <option value="定期連絡">定期連絡</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="tag-chips" aria-label="タグ別クイック絞り込み"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">共有名刺・連絡帳一覧</h2>
+              <p class="card-subtitle" id="list-count-text">0件表示中</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="list-new-btn">
+              ＋ 新規名刺を登録
+            </button>
+          </div>
+          <div class="record-list" id="contact-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 名刺・営業メモ登録 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-title">名刺・社内共有メモの新規登録</h2>
+              <p class="card-subtitle">
+                名刺の基本情報と交換時の会話・引き継ぎメモを社内全体で共有できる形式で登録します。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="edit-banner">
+            <span id="edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancel-edit-btn">編集をキャンセル</button>
+          </div>
+
+          <form id="contact-form">
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="f-company">
+                  会社名・組織名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="f-company"
+                  required
+                  placeholder="例：株式会社東海精密パーツ"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-name"> 氏名<span class="req">*</span> </label>
+                <input type="text" id="f-name" required placeholder="例：高橋 健一" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-department">部署・役職</label>
+                <input type="text" id="f-department" placeholder="例：生産管理部 部長" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-tag">
+                  関係性タグ<span class="req">*</span>
+                </label>
+                <select id="f-tag" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-email">メールアドレス</label>
+                <input type="email" id="f-email" placeholder="例：takahashi@example.jp" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-phone">電話番号</label>
+                <input type="tel" id="f-phone" placeholder="例：052-555-1234" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-holder">
+                  名刺所有者（自社メンバー）<span class="req">*</span>
+                </label>
+                <select id="f-holder" required></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-channel">交換ルート</label>
+                <select id="f-channel">
+                  <option value="展示会・イベント">展示会・イベント</option>
+                  <option value="紹介・代理店">紹介・代理店</option>
+                  <option value="訪問商談">訪問商談</option>
+                  <option value="オンライン商談・ウェビナー">オンライン商談・ウェビナー</option>
+                  <option value="問い合わせ">問い合わせ</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-exchange-date">
+                  名刺交換日<span class="req">*</span>
+                </label>
+                <input type="date" id="f-exchange-date" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-follow-status">フォロー状況</label>
+                <select id="f-follow-status">
+                  <option value="未連絡">未連絡</option>
+                  <option value="お礼済">お礼済</option>
+                  <option value="商談化">商談化</option>
+                  <option value="定期連絡">定期連絡</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-optin">案内・メルマガ配信</label>
+                <select id="f-optin">
+                  <option value="可">配信OK</option>
+                  <option value="不可">配信不可</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-address">所在地・エリア</label>
+                <input type="text" id="f-address" placeholder="例：愛知県名古屋市中村区" />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="f-memo">社内共有営業メモ・引き継ぎ事項</label>
+                <textarea
+                  id="f-memo"
+                  rows="4"
+                  placeholder="例：名古屋製造DX展にて名刺交換。協力工場との図面共有を脱メールしたい意向あり。来週お礼メール＋資料送付予定。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-submit-row">
+              <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                この内容で保存する
+              </button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: タグ・社内メンバー設定 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master" role="tabpanel">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">関係性タグ管理</h2>
+                <p class="card-subtitle">
+                  名刺の分類・絞り込みに使うタグを自由に追加・削除できます。
+                </p>
+              </div>
+            </div>
+            <form id="tag-form" class="inline-form">
+              <input
+                type="text"
+                id="new-tag-name"
+                required
+                placeholder="例：展示会リード / 決裁者・役員"
+              />
+              <button type="submit" class="btn btn-primary btn-sm">追加</button>
+            </form>
+            <div class="master-list" id="tag-master-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">社内メンバー（名刺所有者）</h2>
+                <p class="card-subtitle">
+                  人数課金なしで自社メンバーを登録し、誰の接点かを可視化します。
+                </p>
+              </div>
+            </div>
+            <form id="holder-form" class="stack-form">
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="new-holder-name"
+                    >社員名<span class="req">*</span></label
+                  >
+                  <input type="text" id="new-holder-name" required placeholder="例：山田 太郎" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="new-holder-dept">部署・役割</label>
+                  <input type="text" id="new-holder-dept" placeholder="例：法人営業部" />
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm">メンバーを追加</button>
+              </div>
+            </form>
+            <div class="master-list" id="holder-master-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・保存設定・バックアップ</h2>
+              <p class="card-subtitle">
+                ブラウザ内自動保存（localStorage）に加え、PC版Chrome／Edgeでの指定フォルダ自動保存・CSV出力・JSON復元に対応しています。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>指定フォルダ自動保存（PC版Chrome / Edge）</h3>
+              <p id="fs-support-text">
+                PC版 Chrome / Edge では、ローカルフォルダ（Google Drive / OneDrive
+                同期フォルダ含む）を指定して <code>eight-team-daitai-data.json</code>
+                へ自動保存できます。非対応ブラウザでは自動的にブラウザ内（localStorage）へ保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="fs-connect-btn">
+                  保存フォルダを選択・連携
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="fs-reconnect-btn">
+                  前回のフォルダへ再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="fs-disconnect-btn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSV出力（Excel対応・UTF-8 BOM付き）</h3>
+              <p>
+                全名刺データ（会社名・氏名・部署・メール・電話・所有者・フォロー状況・メモ）をExcelで文字化けせず開けるCSVでダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-csv-btn">
+                  名刺一覧をCSVダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ・復元</h3>
+              <p>
+                名刺台帳・関係性タグ・社内メンバーマスタを一括でJSON保存し、別ブラウザや社内メンバーのPCへ受け渡し・復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">
+                  JSONバックアップを保存
+                </button>
+                <label class="btn btn-sm file-btn" for="import-json-input">
+                  JSONファイルから復元
+                </label>
+                <input
+                  type="file"
+                  id="import-json-input"
+                  accept="application/json,.json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプルデータ再投入・全データ初期化</h3>
+              <p>
+                初期サンプルデータ（日本企業6件・タグ5種・社内メンバー3名）の再投入、または全名刺データを0件へ初期化します。実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseed-sample-btn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">
+                  全データを初期化（0件）
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/app-kaihatsu">AI業務アプリ自作・導入相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          本ツールはブラウザ内完結で動作する無料体験版デモです。入力データは外部サーバーへ送信されず、URLを他者へ共有してもデータは自動同期されません。実務でのご利用・データ管理は自己責任にて行っていただき、無料体験版に対する個別サポートは対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>中小向けシンプル商談パイプライン＆活動履歴SFAボード｜GENIEE SFA/CRM代替・体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">GENIEE SFA/CRM代替・体験版</span>
+          <h1 class="brand-title">中小向けシンプル商談パイプライン＆活動履歴SFAボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 新規商談を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）自動保存
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm hidden" id="storage-reconnect-btn">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="storage-open-data-btn">
+            データ管理・保存設定
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        入力した商談パイプライン・活動履歴・マスタデータはすべてお使いのブラウザ内（または連携したPCフォルダ）に完結して保存され、外部サーバーへ送信されません。URLを社内共有してもデータは自動同期されないため、共有・バックアップには「4.
+        データ管理」タブのフォルダ自動保存またはJSON／CSV出力をご利用ください。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="画面切り替え">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+          id="tab-btn-list"
+        >
+          1. 商談パイプライン一覧
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="form"
+          id="tab-btn-form"
+        >
+          2. 商談・活動履歴登録
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="master"
+          id="tab-btn-master"
+        >
+          3. ステージ・担当者設定
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="data"
+          id="tab-btn-data"
+        >
+          4. データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 商談パイプライン一覧 -->
+      <section class="tab-panel" id="panel-list" data-panel="list" role="tabpanel">
+        <div class="kpi-grid" aria-label="SFAパイプラインサマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">進行中商談数</div>
+            <div class="kpi-value is-primary" id="kpi-active-count">0件</div>
+            <div class="kpi-sub" id="kpi-active-sub">全0件（受注 0 / 失注 0）</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">パイプライン見込売上</div>
+            <div class="kpi-value is-accent" id="kpi-pipeline-amount">¥0</div>
+            <div class="kpi-sub" id="kpi-weighted-sub">確度加重見込：¥0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">今月受注予定</div>
+            <div class="kpi-value is-success" id="kpi-month-count">0件</div>
+            <div class="kpi-sub" id="kpi-month-sub">対象月見込：¥0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">次回アクション期限超過</div>
+            <div class="kpi-value is-danger" id="kpi-overdue-count">0件</div>
+            <div class="kpi-sub">進行中商談の要フォロー</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">パイプライン絞り込み・ステージ別件数</h2>
+              <p class="card-subtitle">
+                ステージチップで案件を絞り込み、各カードからワンクリックで次ステージ進行や活動ログ追記ができます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="filter-reset-btn">
+              絞り込みをリセット
+            </button>
+          </div>
+
+          <div class="status-chips" id="stage-chips" aria-label="ステージ別クイック絞り込み"></div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-search">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-search"
+                placeholder="顧客企業名・担当者・案件名・活動履歴で検索"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-stage">パイプラインステージ</label>
+              <select id="filter-stage">
+                <option value="">すべてのステージ</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-rep">担当営業</label>
+              <select id="filter-rep">
+                <option value="">すべての担当営業</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-sort">並び順</label>
+              <select id="filter-sort">
+                <option value="nextActionAsc">次回アクション日が近い順</option>
+                <option value="closeDateAsc">受注予定日が近い順</option>
+                <option value="amountDesc">見込金額が高い順</option>
+                <option value="updatedDesc">活動更新が新しい順</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">商談パイプライン・活動履歴一覧</h2>
+              <p class="card-subtitle" id="list-count-text">0件表示中</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="list-new-btn">
+              ＋ 新規商談を登録
+            </button>
+          </div>
+          <div class="record-list" id="deal-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 商談・活動履歴登録 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-title">商談・活動履歴の新規登録</h2>
+              <p class="card-subtitle">
+                ステージを選ぶと既定の受注確度が自動反映されます（手動で微調整も可能です）。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="edit-banner">
+            <span id="edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancel-edit-btn">編集をキャンセル</button>
+          </div>
+
+          <form id="deal-form">
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="f-company">
+                  顧客企業名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="f-company"
+                  required
+                  placeholder="例：株式会社中部テック精機"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-contact">先方担当者・役職</label>
+                <input type="text" id="f-contact" placeholder="例：製造部 部長 佐々木 誠" />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="f-deal-name">
+                  商談案件名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="f-deal-name"
+                  required
+                  placeholder="例：生産計画＆納期回答ボードの導入支援"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-rep"> 担当営業<span class="req">*</span> </label>
+                <select id="f-rep" required></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-stage">
+                  パイプラインステージ<span class="req">*</span>
+                </label>
+                <select id="f-stage" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-amount">
+                  見込金額（円）<span class="req">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="f-amount"
+                  min="0"
+                  step="10000"
+                  required
+                  placeholder="例：1200000"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-prob">
+                  受注確度（%）<span class="req">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="f-prob"
+                  min="0"
+                  max="100"
+                  step="5"
+                  required
+                  placeholder="例：60"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-next-action">次回アクション日</label>
+                <input type="date" id="f-next-action" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-close-date">受注予定日</label>
+                <input type="date" id="f-close-date" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-activity-type">最新活動種別</label>
+                <select id="f-activity-type">
+                  <option value="訪問商談">訪問商談</option>
+                  <option value="オンライン商談">オンライン商談</option>
+                  <option value="電話フォロー">電話フォロー</option>
+                  <option value="見積・資料送付">見積・資料送付</option>
+                  <option value="メール連絡">メール連絡</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-next-task">次回アクション内容</label>
+                <input
+                  type="text"
+                  id="f-next-task"
+                  placeholder="例：最終見積の稟議結果を確認コール"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="f-memo">活動履歴・商談メモ</label>
+                <textarea
+                  id="f-memo"
+                  rows="4"
+                  placeholder="例：12/04 オンライン商談にてデモ実施。現場担当の入力負担が減る点に高評価。来週中に決裁者同席で導入スケジュールを詰める予定。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-submit-row">
+              <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                この内容で保存する
+              </button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: ステージ・担当者設定 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master" role="tabpanel">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">パイプラインステージ設定</h2>
+                <p class="card-subtitle">
+                  自社の営業プロセスに合わせてステージ名と既定確度を管理できます。
+                </p>
+              </div>
+            </div>
+            <form id="stage-form" class="stack-form">
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="new-stage-name"
+                    >ステージ名<span class="req">*</span></label
+                  >
+                  <input type="text" id="new-stage-name" required placeholder="例：デモ・試用" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="new-stage-kind">区分</label>
+                  <select id="new-stage-kind">
+                    <option value="active">進行中</option>
+                    <option value="won">受注</option>
+                    <option value="lost">失注</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="new-stage-prob">既定確度（%）</label>
+                  <input type="number" id="new-stage-prob" min="0" max="100" step="5" value="50" />
+                </div>
+                <div class="field-group stage-add-btn-wrap">
+                  <button type="submit" class="btn btn-primary btn-sm">ステージを追加</button>
+                </div>
+              </div>
+            </form>
+            <div class="master-list" id="stage-master-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">担当営業マスタ</h2>
+                <p class="card-subtitle">
+                  担当営業ごとの月間目標売上を設定し、メンバーを管理できます。
+                </p>
+              </div>
+            </div>
+            <form id="rep-form" class="stack-form">
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="new-rep-name"
+                    >営業担当者名<span class="req">*</span></label
+                  >
+                  <input type="text" id="new-rep-name" required placeholder="例：山田 太郎" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="new-rep-role">役職・担当エリア</label>
+                  <input type="text" id="new-rep-role" placeholder="例：東海エリア新規" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="new-rep-target">月間目標売上（円）</label>
+                  <input type="number" id="new-rep-target" min="0" step="100000" value="2500000" />
+                </div>
+                <div class="field-group stage-add-btn-wrap">
+                  <button type="submit" class="btn btn-primary btn-sm">担当営業を追加</button>
+                </div>
+              </div>
+            </form>
+            <div class="master-list" id="rep-master-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・保存設定・バックアップ</h2>
+              <p class="card-subtitle">
+                ブラウザ内自動保存（localStorage）に加え、PC版Chrome／Edgeでの指定フォルダ自動保存・CSV出力・JSON復元に対応しています。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>指定フォルダ自動保存（PC版Chrome / Edge）</h3>
+              <p id="fs-support-text">
+                PC版 Chrome / Edge では、ローカルフォルダ（Google Drive / OneDrive
+                同期フォルダ含む）を指定して <code>geniee-sfa-daitai-data.json</code>
+                へ自動保存できます。非対応ブラウザでは自動的にブラウザ内（localStorage）へ保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="fs-connect-btn">
+                  保存フォルダを選択・連携
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="fs-reconnect-btn">
+                  前回のフォルダへ再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="fs-disconnect-btn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSV出力（Excel対応・UTF-8 BOM付き）</h3>
+              <p>
+                全商談パイプライン・確度加重見込額・次回アクション・活動履歴をExcelで文字化けせず開けるCSVとしてダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-csv-btn">
+                  商談一覧をCSVダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ・復元</h3>
+              <p>
+                商談データ・パイプラインステージマスタ・担当営業マスタを一括でJSON保存し、別PCや別ブラウザへ移行・復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">
+                  JSONバックアップを保存
+                </button>
+                <label class="btn btn-sm file-btn" for="import-json-input">
+                  JSONファイルから復元
+                </label>
+                <input
+                  type="file"
+                  id="import-json-input"
+                  accept="application/json,.json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプルデータ再投入・全データ初期化</h3>
+              <p>
+                初期サンプルデータ（日本企業6社・ステージ6種・営業3名）の再投入、または全商談データを0件へ初期化します。実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseed-sample-btn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">
+                  全データを初期化（0件）
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/app-kaihatsu">AI業務アプリ自作・導入相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          本ツールはブラウザ内完結で動作する無料体験版デモです。入力データは外部サーバーへ送信されず、URLを他者へ共有してもデータは自動同期されません。実務でのご利用・データ管理は自己責任にて行っていただき、無料体験版に対する個別サポートは対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

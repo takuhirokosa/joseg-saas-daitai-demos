@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      SEOキーワード順位・難易度＆サイト改善タスク管理ボード｜Ubersuggest代替・動作体験版
+    </title>
+    <meta
+      name="description"
+      content="Ubersuggest代替の無料動作体験版。対策キーワードの順位推移・検索ボリューム・SEO難易度（SD）・サイト改善タスクをブラウザ内完結で管理できます。"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Ubersuggest代替・無料体験版</span>
+          <h1 class="brand-title">SEOキーワード順位・難易度＆サイト改善タスク管理ボード</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-quick-add" class="btn btn-primary btn-sm">
+            ＋ 新規キーワード登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>📌 ブラウザ内完結・外部サーバー送信なし：</strong>
+        入力データはお使いのブラウザ内（またはPC版Chrome／Edgeで選択したPCフォルダ）にのみ保存されます。開発者のサーバーへは一切送信されません。<strong>このURLを他のメンバーへ送ってもデータは自動共有されません</strong>（共有する場合は「⚙️
+        データ管理」からJSONファイルを受け渡すか、本番運用時にクラウドDBを接続してください）。
+      </div>
+
+      <nav class="tab-nav" id="main-tabs" aria-label="メインメニュー">
+        <button type="button" class="tab-btn active" data-tab="list">
+          🔍 キーワード・順位一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form">➕ キーワード・改善タスク登録</button>
+        <button type="button" class="tab-btn" data-tab="master">🏷️ ステータス・検索意図設定</button>
+        <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+      </nav>
+
+      <section id="tab-content" class="tab-panel" aria-live="polite"></section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/ubersuggest-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリはSEOキーワード順位・難易度・サイト改善タスク管理の参考・体験版です。検索順位・ボリューム等の自動取得機能は含まず、Search
+          Consoleや自社計測値の手動記録・管理を前提としています。入力されたデータはご利用のブラウザ内、またはお客様が選択したパソコン内のフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。ブラウザ履歴削除によるデータ消失を防ぐため、PCフォルダ自動保存または定期的なJSONバックアップをご利用ください。本アプリの利用により生じたデータ消失・損害等について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポートには対応しておりません。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

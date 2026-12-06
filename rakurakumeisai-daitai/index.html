@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>電子請求書・帳票一括発行＆送付管理台帳｜楽楽明細代替・体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header no-print">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">楽楽明細代替・無料体験版</span>
+          <h1 class="brand-title">電子請求書・帳票一括発行＆送付管理台帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="btn-header-new" class="btn btn-primary btn-sm">
+            ＋ 新規請求書を作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="storage-bar" class="storage-bar no-print" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <div id="storage-status-text" class="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </div>
+        <div class="storage-actions">
+          <button type="button" id="btn-pick-folder-top" class="btn btn-sm">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" id="btn-reconnect-folder-top" class="btn btn-warning btn-sm hidden">
+            フォルダへ再接続
+          </button>
+          <button type="button" id="btn-disconnect-folder-top" class="btn btn-sm hidden">
+            フォルダ連携を解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main no-print">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意（ブラウザ内完結・外部送信なし）：</strong>
+        本アプリはブラウザ内だけで動作し、入力した請求書データや取引先情報が外部サーバーへ送信されることはありません（メール自動配信や実際の郵送代行は行いません）。PDF化・印刷は印刷プレビュー画面からブラウザの印刷機能をご利用ください。適格請求書（インボイス制度）や電子帳簿保存法の要件確認は、必ず自社および顧問税理士にてご確認ください。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="メイン機能タブ">
+        <button
+          type="button"
+          class="tab-btn active"
+          data-tab="list"
+          role="tab"
+          aria-selected="true"
+        >
+          発行帳票一覧・送付管理
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" role="tab" aria-selected="false">
+          新規請求書・明細作成
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" role="tab" aria-selected="false">
+          取引先マスタ・送付設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" role="tab" aria-selected="false">
+          データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 発行帳票一覧・検索・送付管理 -->
+      <section id="panel-list" class="tab-panel" data-panel="list">
+        <div class="kpi-grid" aria-label="集計サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label" id="kpi-month-label">今月発行件数</div>
+            <div id="kpi-month-count" class="kpi-value is-primary">0件</div>
+            <div id="kpi-month-sub" class="kpi-sub">全登録：0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未送付</div>
+            <div id="kpi-unsent-count" class="kpi-value is-warning">0件</div>
+            <div id="kpi-unsent-amount" class="kpi-sub">¥0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">送付済</div>
+            <div id="kpi-sent-count" class="kpi-value is-success">0件</div>
+            <div id="kpi-sent-amount" class="kpi-sub">¥0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">請求合計金額（税込）</div>
+            <div id="kpi-total-amount" class="kpi-value">¥0</div>
+            <div id="kpi-total-sub" class="kpi-sub">対象帳票：0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-grid">
+            <div class="field-group">
+              <label for="filter-search" class="field-label">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-search"
+                placeholder="帳票番号・取引先名・件名・品目・備考..."
+              />
+            </div>
+            <div class="field-group">
+              <label for="filter-method" class="field-label">送付方法</label>
+              <select id="filter-method">
+                <option value="">すべて</option>
+                <option value="Web発行">Web発行</option>
+                <option value="メールPDF">メールPDF</option>
+                <option value="郵送">郵送</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="filter-status" class="field-label">送付状態</label>
+              <select id="filter-status">
+                <option value="">すべて</option>
+                <option value="未送付">未送付</option>
+                <option value="送付済">送付済</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="filter-sort" class="field-label">並び順</label>
+              <select id="filter-sort">
+                <option value="issueDateDesc">発行日が新しい順</option>
+                <option value="issueDateAsc">発行日が古い順</option>
+                <option value="dueDateAsc">支払期日が近い順</option>
+                <option value="amountDesc">金額が高い順</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <button type="button" id="btn-reset-filters" class="btn">条件リセット</button>
+            </div>
+          </div>
+
+          <div class="chip-bar">
+            <div id="status-chips" class="status-chips" aria-label="送付状態絞り込み"></div>
+            <button type="button" id="btn-bulk-send-visible" class="btn btn-primary btn-sm">
+              表示中の未送付を一括で送付済にする
+            </button>
+          </div>
+        </div>
+
+        <div id="doc-list" class="record-list"></div>
+      </section>
+
+      <!-- Tab 2: 新規請求書・明細作成＆編集 -->
+      <section id="panel-form" class="tab-panel hidden" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 id="form-heading" class="card-title">新規請求書・明細を作成</h2>
+              <p class="card-subtitle">
+                帳票番号・取引先・送付方法・品目明細を入力すると、消費税・税込合計を自動計算します。
+              </p>
+            </div>
+          </div>
+
+          <div id="form-edit-banner" class="edit-banner hidden">
+            <span id="form-edit-banner-text">編集中</span>
+            <button type="button" id="btn-cancel-doc-edit" class="btn btn-sm">
+              編集をキャンセルして新規作成に戻る
+            </button>
+          </div>
+
+          <form id="doc-form">
+            <input type="hidden" id="doc-id" />
+
+            <div class="form-grid">
+              <div class="field-group">
+                <label for="doc-type" class="field-label">帳票種別<span class="req">*</span></label>
+                <select id="doc-type" required>
+                  <option value="請求書">請求書</option>
+                  <option value="納品書">納品書</option>
+                  <option value="支払明細">支払明細</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="doc-number" class="field-label"
+                  >帳票番号<span class="req">*</span></label
+                >
+                <input type="text" id="doc-number" required placeholder="例：INV-2026-001" />
+              </div>
+
+              <div class="field-group form-full">
+                <label for="doc-subject" class="field-label">件名<span class="req">*</span></label>
+                <input
+                  type="text"
+                  id="doc-subject"
+                  required
+                  placeholder="例：クラウド保守運用費および定例サポート（2026年12月分）"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="doc-client-select" class="field-label"
+                  >取引先マスタから選択（送付方法も自動反映）</label
+                >
+                <select id="doc-client-select">
+                  <option value="">-- マスタから選ぶ（または下欄に直接入力） --</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="doc-send-method" class="field-label"
+                  >送付方法<span class="req">*</span></label
+                >
+                <select id="doc-send-method" required>
+                  <option value="Web発行">Web発行</option>
+                  <option value="メールPDF">メールPDF</option>
+                  <option value="郵送">郵送</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="doc-client-name" class="field-label"
+                  >取引先名<span class="req">*</span></label
+                >
+                <input
+                  type="text"
+                  id="doc-client-name"
+                  required
+                  placeholder="例：株式会社さくら商事"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="doc-client-honorific" class="field-label">敬称</label>
+                <input
+                  type="text"
+                  id="doc-client-honorific"
+                  value="御中"
+                  placeholder="例：御中 / 様"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="doc-issue-date" class="field-label"
+                  >発行日<span class="req">*</span></label
+                >
+                <input type="date" id="doc-issue-date" required />
+              </div>
+
+              <div class="field-group">
+                <label for="doc-due-date" class="field-label">支払期日</label>
+                <input type="date" id="doc-due-date" />
+              </div>
+
+              <div class="field-group">
+                <label for="doc-invoice-no" class="field-label"
+                  >インボイス登録番号（適格請求書発行事業者）</label
+                >
+                <input
+                  type="text"
+                  id="doc-invoice-no"
+                  maxlength="14"
+                  placeholder="例：T1234567890123"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="doc-status" class="field-label"
+                  >送付状態<span class="req">*</span></label
+                >
+                <select id="doc-status" required>
+                  <option value="未送付">未送付</option>
+                  <option value="送付済">送付済</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="items-section">
+              <div class="items-header">
+                <h3 class="items-title">品目明細（標準10%・軽減8%・非課税0% 自動計算）</h3>
+                <button type="button" id="btn-add-item-row" class="btn btn-secondary btn-sm">
+                  ＋ 品目行を追加
+                </button>
+              </div>
+
+              <div id="line-items-container" class="line-items-list"></div>
+
+              <div class="totals-box" aria-live="polite">
+                <div class="total-row">
+                  <span>小計（税抜）</span>
+                  <strong id="calc-subtotal">¥0</strong>
+                </div>
+                <div class="total-row">
+                  <span>消費税（10%対象）</span>
+                  <strong id="calc-tax-10">¥0</strong>
+                </div>
+                <div class="total-row">
+                  <span>消費税（軽減8%対象）</span>
+                  <strong id="calc-tax-8">¥0</strong>
+                </div>
+                <div class="total-row is-grand">
+                  <span>合計金額（税込）</span>
+                  <strong id="calc-total">¥0</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid" style="margin-top: 14px">
+              <div class="field-group form-full">
+                <div class="label-with-action">
+                  <label for="doc-bank" class="field-label">振込先口座</label>
+                  <button type="button" id="btn-fill-company-bank" class="btn btn-sm">
+                    自社設定の口座・登録番号を反映
+                  </button>
+                </div>
+                <textarea
+                  id="doc-bank"
+                  placeholder="例：三菱UFJ銀行 名古屋駅前支店 普通 1234567 カ）アオバシステム"
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label for="doc-notes" class="field-label">備考・送付メモ</label>
+                <textarea
+                  id="doc-notes"
+                  placeholder="例：振込手数料は貴社にてご負担をお願いいたします。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row" style="margin-top: 16px">
+              <button type="submit" id="btn-save-doc" class="btn btn-primary">帳票を保存</button>
+              <button type="button" id="btn-save-and-preview" class="btn btn-secondary">
+                保存して印刷プレビュー
+              </button>
+              <button type="button" id="btn-clear-doc-form" class="btn">フォームをクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: 取引先マスタ・送付設定 -->
+      <section id="panel-master" class="tab-panel hidden" data-panel="master">
+        <div class="master-grid">
+          <!-- 取引先マスタ・送付設定 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">取引先マスタ・送付設定</h2>
+                <p class="card-subtitle">
+                  取引先ごとの既定の送付方法（Web発行／メールPDF／郵送）や送付先を登録・編集します。
+                </p>
+              </div>
+            </div>
+
+            <div id="client-list" class="master-list"></div>
+
+            <form id="client-form" class="master-form">
+              <input type="hidden" id="client-id" />
+              <div id="client-edit-banner" class="edit-banner hidden">
+                <span id="client-edit-banner-text">取引先を編集中</span>
+                <button type="button" id="btn-cancel-client-edit" class="btn btn-sm">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label for="client-name" class="field-label"
+                  >取引先名<span class="req">*</span></label
+                >
+                <input type="text" id="client-name" required placeholder="例：株式会社さくら商事" />
+              </div>
+
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label for="client-send-method" class="field-label"
+                    >既定の送付方法<span class="req">*</span></label
+                  >
+                  <select id="client-send-method" required>
+                    <option value="Web発行">Web発行</option>
+                    <option value="メールPDF">メールPDF</option>
+                    <option value="郵送">郵送</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="client-honorific" class="field-label">敬称</label>
+                  <select id="client-honorific">
+                    <option value="御中">御中</option>
+                    <option value="様">様</option>
+                    <option value="">なし</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label for="client-contact" class="field-label">担当者・部署</label>
+                <input type="text" id="client-contact" placeholder="例：経理部 佐藤様" />
+              </div>
+
+              <div class="field-group">
+                <label for="client-email" class="field-label"
+                  >送付先メールアドレス（Web発行・メールPDF用）</label
+                >
+                <input type="email" id="client-email" placeholder="例：keiri@sakura-shoji.jp" />
+              </div>
+
+              <div class="field-group">
+                <label for="client-address" class="field-label">郵送先住所</label>
+                <input
+                  type="text"
+                  id="client-address"
+                  placeholder="例：〒104-0061 東京都中央区銀座4-10-5 銀座ビル6F"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="client-term" class="field-label">支払サイトメモ</label>
+                <input type="text" id="client-term" placeholder="例：月末締め・翌月末払い" />
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" id="btn-save-client" class="btn btn-primary btn-sm">
+                  取引先を追加
+                </button>
+                <button type="button" id="btn-reset-client-form" class="btn btn-sm">クリア</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 自社発行元・インボイス設定 -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">自社発行元・インボイス設定</h2>
+                <p class="card-subtitle">
+                  印刷プレビューや新規請求書の初期値として使われる発行元情報を設定します。
+                </p>
+              </div>
+            </div>
+
+            <form id="company-form" class="master-form" style="border-top: none; padding-top: 0">
+              <div class="field-group">
+                <label for="company-name" class="field-label"
+                  >自社名・屋号<span class="req">*</span></label
+                >
+                <input
+                  type="text"
+                  id="company-name"
+                  required
+                  placeholder="例：合同会社あおばシステム"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="company-invoice-no" class="field-label"
+                  >適格請求書発行事業者登録番号（T＋13桁）</label
+                >
+                <input
+                  type="text"
+                  id="company-invoice-no"
+                  maxlength="14"
+                  placeholder="例：T1234567890123"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="company-address" class="field-label">自社住所</label>
+                <input
+                  type="text"
+                  id="company-address"
+                  placeholder="例：〒450-0002 愛知県名古屋市中村区名駅3-12-8 名駅スクエア5F"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="company-tel" class="field-label">電話番号・連絡先</label>
+                <input
+                  type="text"
+                  id="company-tel"
+                  placeholder="例：TEL 052-000-1234 / billing@aoba-sys.jp"
+                />
+              </div>
+
+              <div class="field-group">
+                <label for="company-bank" class="field-label">既定の振込先口座</label>
+                <textarea
+                  id="company-bank"
+                  placeholder="例：三菱UFJ銀行 名古屋駅前支店 普通 1234567 カ）アオバシステム"
+                ></textarea>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm">自社設定を保存</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section id="panel-data" class="tab-panel hidden" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                データはすべてお使いの端末内で管理されます。定期的なJSONバックアップをおすすめします。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. 指定フォルダ自動保存（PC版Chrome / Edge）</h3>
+              <p>
+                File System Access API
+                を使い、指定フォルダ内のJSONファイルへ変更のたびに自動保存します。未対応ブラウザでは自動的に
+                localStorage へ保存されます。
+              </p>
+              <div id="data-folder-status" class="folder-status-note">
+                現在の保存先：ブラウザ内（localStorage）
+              </div>
+              <div class="btn-row">
+                <button type="button" id="btn-pick-folder" class="btn btn-primary btn-sm">
+                  保存フォルダを選択
+                </button>
+                <button
+                  type="button"
+                  id="btn-reconnect-folder"
+                  class="btn btn-warning btn-sm hidden"
+                >
+                  フォルダへ再接続
+                </button>
+                <button type="button" id="btn-disconnect-folder" class="btn btn-sm hidden">
+                  連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. 発行帳票一覧 CSV 出力（Excel対応）</h3>
+              <p>
+                登録済みの請求書・納品書・支払明細一覧を UTF-8（BOM付き）CSV
+                でダウンロードします。Excelで開いても文字化けしません。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="btn-export-csv" class="btn btn-secondary btn-sm">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSON バックアップ・復元</h3>
+              <p>
+                全帳票・取引先マスタ・自社設定を1つのJSONファイルに保存・復元します。別PCへの移行やバックアップに利用できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="btn-export-json" class="btn btn-secondary btn-sm">
+                  JSONバックアップを保存
+                </button>
+                <label for="input-import-json" class="btn btn-sm file-btn-label">
+                  JSONから復元
+                </label>
+                <input
+                  type="file"
+                  id="input-import-json"
+                  accept=".json,application/json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>4. サンプル再投入・全データ初期化</h3>
+              <p>
+                動作確認用に初期サンプル（帳票6件・取引先6社・自社情報）へ戻すか、すべてのデータを0件へ完全初期化できます（確認ダイアログが表示されます）。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="btn-reseed-sample" class="btn btn-warning btn-sm">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" id="btn-reset-all" class="btn btn-danger btn-sm">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Print / Preview Modal -->
+    <div
+      id="preview-modal"
+      class="modal-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="preview-modal-title"
+    >
+      <div class="modal-dialog">
+        <div class="modal-header no-print">
+          <h2 id="preview-modal-title" class="card-title">印刷プレビュー</h2>
+          <div class="btn-row">
+            <button type="button" id="btn-print-now" class="btn btn-primary btn-sm">
+              印刷 / PDF保存
+            </button>
+            <button type="button" id="btn-close-preview" class="btn btn-sm">閉じる</button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div id="print-sheet" class="print-sheet"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="app-footer no-print">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/app-kaihatsu">業務アプリ開発・カスタマイズ相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズ・業務効率化ラボ</a>
+        </div>
+        <p class="footer-disclaimer">
+          免責事項：本体験版アプリはブラウザ内で完結して動作し、入力データは外部サーバーへ一切送信されません。印刷・PDF出力される帳票およびCSV/JSONデータについて、インボイス制度（適格請求書等保存方式）や電子帳簿保存法の要件確認・税務上の最終判断は、必ず自社および顧問税理士にて行ってください。本ツールの利用により生じたいかなる損害についても責任を負いかねます。
+        </p>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

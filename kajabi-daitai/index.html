@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>講座・会員・メルマガ統合ビジネス管理ボード｜Kajabi代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ブラウザ内完結で動くKajabi代替の講座・会員・メルマガ統合ビジネス管理ボード無料体験版。PCフォルダ自動保存、CSV出力、JSONバックアップ対応。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Kajabi代替・無料体験版</span>
+          <h1 class="brand-title">講座・会員・メルマガ統合ビジネス管理ボード</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-new">
+            ＋ 会員・販売を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先: ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="btn-bar-connect">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="btn-bar-reconnect">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-bar-data">データ管理</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データの<strong>外部送信は一切ありません</strong>。
+        実際のメール自動配信・クレジットカード課金・会員サイト認証には外部API（Resend / Stripe
+        等）連携が必要ですが、Kajabiのような「オンライン講座・月額コミュニティ・メルマガステップ配信・売上管理」の全体構造を1画面で設計・運用テストできます。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. 会員・講座・配信一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. 会員・販売登録／編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. オファー・メルマガ設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ保存・バックアップ
+        </button>
+      </nav>
+
+      <!-- Tab 1: Unified Member / Offer / Sequence List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="ビジネス集計サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">管理会員・見込客数</div>
+            <div class="kpi-value" id="kpi-total">0名</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">アクティブ会員</div>
+            <div class="kpi-value is-primary" id="kpi-active">0名</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">累計販売額（有効分）</div>
+            <div class="kpi-value is-success" id="kpi-revenue">0円</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ステップ配信中</div>
+            <div class="kpi-value is-accent" id="kpi-drip">0名</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">会員・購入オファー＆メルマガ進捗ボード</h2>
+              <p class="card-subtitle">
+                「配信ステップ +1」「アクティブ化」でメルマガ進捗や会員状態を即座に更新できます
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-reset-filters">条件をクリア</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-keyword">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-keyword"
+                placeholder="会員名・会社名・オファー名・メルマガ名・メモで検索"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-offer">購入オファー・講座</label>
+              <select id="filter-offer"></select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="all">すべてのステータス</option>
+                <option value="active">アクティブ会員</option>
+                <option value="drip">ステップ配信中</option>
+                <option value="pending">決済・案内待ち</option>
+                <option value="churned">解約・停止</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="type-chips" aria-label="商品種別クイック絞り込み"></div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="list-count-text">0件を表示中</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-list-new">
+            ＋ 会員・販売を登録
+          </button>
+        </div>
+
+        <div class="record-list" id="member-list"></div>
+      </section>
+
+      <!-- Tab 2: Member & Offer Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">会員・オファー・メルマガの登録</h2>
+              <p class="card-subtitle">
+                購入講座・課金額・紐づけるメルマガシーケンス・会員ステータスを一元登録できます
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="form-edit-banner">
+            <span id="form-edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="btn-cancel-edit">
+              編集をキャンセルして新規作成へ
+            </button>
+          </div>
+
+          <form id="member-form" novalidate>
+            <input type="hidden" id="f-id" />
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="f-name"
+                  >会員・顧客氏名<span class="req">*</span></label
+                >
+                <input type="text" id="f-name" placeholder="例：中村 剛" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-company">会社名・屋号</label>
+                <input type="text" id="f-company" placeholder="例：有限会社ナカムラ工芸" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-email">メールアドレス</label>
+                <input type="email" id="f-email" placeholder="例：nakamura@nakamura-kogei.co.jp" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-join-date"
+                  >登録・購入日<span class="req">*</span></label
+                >
+                <input type="date" id="f-join-date" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-offer"
+                  >購入オファー・講座<span class="req">*</span></label
+                >
+                <select id="f-offer" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-sequence"
+                  >紐づけメルマガシーケンス<span class="req">*</span></label
+                >
+                <select id="f-sequence" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-amount">決済金額（円）</label>
+                <input type="number" id="f-amount" min="0" value="49800" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-sent-emails">配信済メール通数</label>
+                <input type="number" id="f-sent-emails" min="0" value="1" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-status">会員ステータス</label>
+                <select id="f-status">
+                  <option value="active">アクティブ会員</option>
+                  <option value="drip">ステップ配信中</option>
+                  <option value="pending">決済・案内待ち</option>
+                  <option value="churned">解約・停止</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-tag">顧客タグ・流入元</label>
+                <input
+                  type="text"
+                  id="f-tag"
+                  placeholder="例：ウェビナー経由 / VIP会員 / アップセル候補"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="f-memo">対応・フォローアップメモ</label>
+                <textarea
+                  id="f-memo"
+                  rows="3"
+                  placeholder="例：講座購入後すぐにメンバーサイトへ招待済。次月のグループコンサル参加希望あり。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-form-submit">
+                会員・販売を保存
+              </button>
+              <button type="button" class="btn" id="btn-form-clear">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Offer & Email Sequence Masters -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">販売オファー・講座商品マスタ</h2>
+                <p class="card-subtitle">オンライン講座・月額コミュニティ・教材商品を管理します</p>
+              </div>
+            </div>
+
+            <div class="master-list" id="offer-master-list"></div>
+
+            <form id="offer-form" class="master-form" novalidate>
+              <input type="hidden" id="mo-id" />
+              <div class="field-group">
+                <label class="field-label" for="mo-name"
+                  >オファー・商品名<span class="req">*</span></label
+                >
+                <input
+                  type="text"
+                  id="mo-name"
+                  placeholder="例：オンライン講座構築＆自動化マスタープログラム"
+                  required
+                />
+              </div>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="mo-type">商品種別</label>
+                  <select id="mo-type">
+                    <option value="オンライン講座">オンライン講座</option>
+                    <option value="月額コミュニティ">月額コミュニティ</option>
+                    <option value="デジタル教材">デジタル教材</option>
+                    <option value="個別コンサル">個別コンサル</option>
+                    <option value="無料リード獲得">無料リード獲得</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="mo-billing">課金形態</label>
+                  <select id="mo-billing">
+                    <option value="買い切り">買い切り</option>
+                    <option value="月額サブスク">月額サブスク</option>
+                    <option value="無料登録">無料登録</option>
+                  </select>
+                </div>
+                <div class="field-group form-full">
+                  <label class="field-label" for="mo-price">標準価格（円）</label>
+                  <input type="number" id="mo-price" min="0" value="98000" />
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-mo-submit">
+                  オファーを追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-mo-cancel">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">メルマガ・ステップ配信シーケンス</h2>
+                <p class="card-subtitle">購入後フォローや7日間教育メルマガの設計を管理します</p>
+              </div>
+            </div>
+
+            <div class="master-list" id="sequence-master-list"></div>
+
+            <form id="sequence-form" class="master-form" novalidate>
+              <input type="hidden" id="ms-id" />
+              <div class="field-group">
+                <label class="field-label" for="ms-name"
+                  >シーケンス名<span class="req">*</span></label
+                >
+                <input
+                  type="text"
+                  id="ms-name"
+                  placeholder="例：新規登録7日間ステップメール"
+                  required
+                />
+              </div>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="ms-total">全配信通数</label>
+                  <input type="number" id="ms-total" min="1" value="7" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="ms-trigger">開始トリガー</label>
+                  <input type="text" id="ms-trigger" placeholder="例：LP登録時 / 購入直後" />
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-ms-submit">
+                  シーケンスを追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-ms-cancel">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data Management -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>PCフォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge
+              等の対応ブラウザでは、PC内の任意フォルダ（OneDrive・Googleドライブ同期フォルダ含む）を指定し、変更のたびに
+              <code>kajabi-business-data.json</code>
+              へ自動保存できます。非対応ブラウザではブラウザ内（localStorage）へ自動保存されます。
+            </p>
+            <div class="storage-detail" id="data-fs-status">
+              現在の保存先: ブラウザ内保存（localStorage）
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-fs-connect">
+                保存フォルダを選択
+              </button>
+              <button type="button" class="btn btn-warning btn-sm hidden" id="btn-fs-reconnect">
+                前回のフォルダへ再接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btn-fs-disconnect">
+                フォルダ連携を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>CSVエクスポート（UTF-8 BOM付）</h3>
+            <p>
+              会員一覧・会社名・購入オファー・決済金額・メルマガ配信進捗・ステータスを、Excelで文字化けせずに開ける
+              UTF-8（BOM付）CSV形式で出力します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">
+                CSVをダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>JSONバックアップ＆復元</h3>
+            <p>
+              会員データ・販売オファーマスタ・メルマガシーケンス設定をまるごとJSONファイルで保存・復元できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">
+                JSONバックアップを保存
+              </button>
+              <label class="btn btn-sm file-btn" for="input-import-json">
+                JSONファイルから復元
+              </label>
+              <input
+                type="file"
+                id="input-import-json"
+                accept="application/json,.json"
+                class="hidden"
+              />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>サンプル再投入・全データ初期化</h3>
+            <p>
+              動作検証用に初期サンプルデータ（会員6名、オファー4種、メルマガシーケンス3種）を再投入したり、会員データを0件に初期化できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="btn-reseed-sample">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all">
+                会員データを初期化（0件）
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/kajabi-ai-jisaku-daitai">解説記事へ戻る（Kajabi代替）</a>
+          <a href="/app-kaihatsu">無料AIアプリ・ツール一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作する無料動作体験版です。入力データの外部送信は行いません。
+          URL共有による自動同期には対応していないため、複数人でのデータ共有時はJSONバックアップや共有フォルダ自動保存をご活用ください。
+          ご利用は自己責任となり、個別サポートおよび動作保証の対象外です。
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

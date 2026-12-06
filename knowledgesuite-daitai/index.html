@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>顧客・商談・日報オールインワン台帳｜Knowledge Suite代替・体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Knowledge Suite代替・体験版</span>
+          <h1 class="brand-title">顧客・商談・日報オールインワン台帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 顧客・商談・日報を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）自動保存
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm hidden" id="storage-reconnect-btn">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="storage-open-data-btn">
+            データ管理・保存設定
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        ユーザー数課金なしで顧客・商談・営業日報を一元管理できるブラウザ完結型の体験版です。入力データはブラウザ内（または連携したPCフォルダ）にのみ保存され、外部サーバーへ送信されません。チーム共有・バックアップには「4.
+        データ管理」タブのフォルダ自動保存またはJSON／CSV出力をご利用ください。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="画面切り替え">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+          id="tab-btn-list"
+        >
+          1. 顧客・商談・日報一覧
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="form"
+          id="tab-btn-form"
+        >
+          2. レコード登録・編集
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="master"
+          id="tab-btn-master"
+        >
+          3. ステータス・メンバー設定
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="data"
+          id="tab-btn-data"
+        >
+          4. データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 一覧 -->
+      <section class="tab-panel" id="panel-list" data-panel="list" role="tabpanel">
+        <div class="kpi-grid" aria-label="オールインワン台帳サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">登録レコード総数</div>
+            <div class="kpi-value is-primary" id="kpi-total-count">0件</div>
+            <div class="kpi-sub" id="kpi-breakdown">顧客 0 / 商談 0 / 日報 0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">進行中商談の見込額</div>
+            <div class="kpi-value is-accent" id="kpi-deal-amount">¥0</div>
+            <div class="kpi-sub" id="kpi-deal-sub">商談レコード 0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">直近7日の営業日報</div>
+            <div class="kpi-value is-success" id="kpi-report-count">0件</div>
+            <div class="kpi-sub" id="kpi-member-sub">登録メンバー 0名</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">次回対応 期限超過</div>
+            <div class="kpi-value is-danger" id="kpi-overdue-count">0件</div>
+            <div class="kpi-sub">未完了レコードの要対応</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">顧客・商談・日報の横断検索・絞り込み</h2>
+              <p class="card-subtitle">
+                種別チップで顧客・商談・日報を切り替え、カード上からそのままステータスを更新できます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="filter-reset-btn">
+              絞り込みをリセット
+            </button>
+          </div>
+
+          <div class="status-chips" id="type-chips" aria-label="レコード種別クイック絞り込み"></div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-search">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-search"
+                placeholder="企業名・先方担当・件名・日報メモで検索"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="">すべてのステータス</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-owner">自社担当者</label>
+              <select id="filter-owner">
+                <option value="">すべてのメンバー</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-sort">並び順</label>
+              <select id="filter-sort">
+                <option value="dateDesc">発生日・日報日が新しい順</option>
+                <option value="nextAsc">次回対応日が近い順</option>
+                <option value="amountDesc">見込金額が高い順</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">登録レコード一覧</h2>
+              <p class="card-subtitle" id="list-count-text">0件表示中</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="list-new-btn">
+              ＋ 新規レコード登録
+            </button>
+          </div>
+          <div class="record-list" id="record-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 登録・編集 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-title">顧客・商談・日報の新規登録</h2>
+              <p class="card-subtitle">
+                1つの画面から「顧客マスタ」「商談案件」「営業日報」を切り替えて登録できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="edit-banner">
+            <span id="edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancel-edit-btn">編集をキャンセル</button>
+          </div>
+
+          <form id="record-form">
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="f-type">
+                  レコード種別<span class="req">*</span>
+                </label>
+                <select id="f-type" required>
+                  <option value="顧客マスタ">顧客マスタ</option>
+                  <option value="商談案件">商談案件</option>
+                  <option value="営業日報">営業日報</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-status">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="f-status" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-company">
+                  顧客企業名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="f-company"
+                  required
+                  placeholder="例：株式会社名古屋金属製作所"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-contact">先方担当者・役職</label>
+                <input type="text" id="f-contact" placeholder="例：総務部 課長 伊藤 誠" />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="f-title">
+                  件名・商談名・日報タイトル<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="f-title"
+                  required
+                  placeholder="例：受発注台帳クラウド移行の初回ヒアリング報告"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-owner">
+                  自社担当者<span class="req">*</span>
+                </label>
+                <select id="f-owner" required></select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-amount">見込金額・取引額（円）</label>
+                <input type="number" id="f-amount" min="0" step="10000" placeholder="例：1200000" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-activity-date">
+                  実施日・登録日<span class="req">*</span>
+                </label>
+                <input type="date" id="f-activity-date" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="f-next-date">次回対応予定日</label>
+                <input type="date" id="f-next-date" />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="f-memo">日報内容・商談経緯・社内申し送り</label>
+                <textarea
+                  id="f-memo"
+                  rows="4"
+                  placeholder="例：先方工場長と面談。現在はExcelとFAXで出荷管理しており、5名体制でそのまま使える簡易台帳を希望。次回は見積案と画面デモを持参予定。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-submit-row">
+              <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                この内容で保存する
+              </button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: マスタ設定 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master" role="tabpanel">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">ステータス管理</h2>
+                <p class="card-subtitle">
+                  顧客・商談・日報で共通利用できる進行ステータスを編集できます。
+                </p>
+              </div>
+            </div>
+            <form id="status-form" class="inline-form">
+              <input
+                type="text"
+                id="new-status-name"
+                required
+                placeholder="例：見積提出済 / 確認待ち"
+              />
+              <button type="submit" class="btn btn-primary btn-sm">追加</button>
+            </form>
+            <div class="master-list" id="status-master-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">自社メンバー管理（人数無制限感覚）</h2>
+                <p class="card-subtitle">
+                  ID課金を気にせず営業・事務・現場メンバーを自由に登録できます。
+                </p>
+              </div>
+            </div>
+            <form id="member-form" class="stack-form">
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="new-member-name"
+                    >氏名<span class="req">*</span></label
+                  >
+                  <input type="text" id="new-member-name" required placeholder="例：田中 美穂" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="new-member-dept">部署・担当</label>
+                  <input type="text" id="new-member-dept" placeholder="例：営業二課" />
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm">メンバーを追加</button>
+              </div>
+            </form>
+            <div class="master-list" id="member-master-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・保存設定・バックアップ</h2>
+              <p class="card-subtitle">
+                ブラウザ内自動保存（localStorage）に加え、PC版Chrome／Edgeでの指定フォルダ自動保存・CSV出力・JSON復元に対応しています。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>指定フォルダ自動保存（PC版Chrome / Edge）</h3>
+              <p id="fs-support-text">
+                PC版 Chrome / Edge では、ローカルフォルダ（Google Drive / OneDrive
+                同期フォルダ含む）を指定して <code>knowledgesuite-daitai-data.json</code>
+                へ自動保存できます。非対応ブラウザでは自動的にブラウザ内（localStorage）へ保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="fs-connect-btn">
+                  保存フォルダを選択・連携
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="fs-reconnect-btn">
+                  前回のフォルダへ再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="fs-disconnect-btn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSV出力（Excel対応・UTF-8 BOM付き）</h3>
+              <p>
+                顧客・商談・日報の全レコードをExcelでそのまま開けるUTF-8
+                BOM付きCSVファイルとしてダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-csv-btn">
+                  全レコードをCSVダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ・復元</h3>
+              <p>
+                全レコード・ステータスマスタ・メンバーマスタを一括でJSON出力し、別PCや別ブラウザへ移行・復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">
+                  JSONバックアップを保存
+                </button>
+                <label class="btn btn-sm file-btn" for="import-json-input">
+                  JSONファイルから復元
+                </label>
+                <input
+                  type="file"
+                  id="import-json-input"
+                  accept="application/json,.json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプルデータ再投入・全データ初期化</h3>
+              <p>
+                初期サンプルデータ（日本企業6件・ステータス6種・メンバー4名）の再投入、または全レコードを0件へ初期化します。実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseed-sample-btn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">
+                  全データを初期化（0件）
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/app-kaihatsu">AI業務アプリ自作・導入相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          本ツールはブラウザ内完結で動作する無料体験版デモです。入力データは外部サーバーへ送信されず、URLを他者へ共有してもデータは自動同期されません。実務でのご利用・データ管理は自己責任にて行っていただき、無料体験版に対する個別サポートは対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

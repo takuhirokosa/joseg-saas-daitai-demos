@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>見込み客スコア＆アプローチ管理ボード｜List Finder代替・無料体験版</title>
+    <meta
+      name="description"
+      content="名刺・展示会・Webフォームで集めた見込み客に、サイト訪問・資料閲覧・メール開封の行動ログからスコアを付け、ホットな相手と営業アプローチの履歴をブラウザ内で管理できるList Finder代替の無料体験版アプリ。"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-title">見込み客スコア＆アプローチワークベンチ</span>
+          <span class="brand-badge">List Finder代替・無料体験版</span>
+        </div>
+        <nav class="main-tabs" id="main-tabs" aria-label="メインメニュー">
+          <button type="button" class="tab-btn active" data-tab="leads">🔥 見込み客スコア</button>
+          <button type="button" class="tab-btn" data-tab="logs">👣 行動ログ</button>
+          <button type="button" class="tab-btn" data-tab="approaches">📞 アプローチ管理</button>
+          <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="notice-banner" role="note" aria-label="ご利用上の注意">
+      <div class="notice-banner-inner">
+        <span class="notice-tag">ブラウザ内保存・外部送信なし</span>
+        <span class="notice-text"
+          >入力した見込み客・行動ログ・アプローチ記録はお使いのブラウザ内（または選んだPCフォルダ）だけに保存され、外部サーバーへ一切送信されません。<strong>この画面はサイト訪問の自動計測・メール配信・名刺のデータ化は行いません</strong>（行動ログは手入力、または手元のCSVの取り込みで登録します）。サンプルの会社名・氏名はすべて架空です。</span
+        >
+      </div>
+    </div>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <section id="tab-leads" class="tab-panel" aria-label="見込み客とスコア一覧"></section>
+      <section id="tab-logs" class="tab-panel hidden" aria-label="行動ログ一覧"></section>
+      <section id="tab-approaches" class="tab-panel hidden" aria-label="アプローチ管理"></section>
+      <section id="tab-data" class="tab-panel hidden" aria-label="データ管理"></section>
+    </main>
+
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/listfinder-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリはBtoB営業の見込み客管理を体験・社内棚卸しするための参考ツールです。サイト訪問企業の自動特定、メール配信、名刺データ化、SalesforceやSansanとの連携は含まれません。入力データはご利用のブラウザ内、またはお客様が選択したパソコン内のフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。個人情報（氏名・メールアドレス等）を入力する場合は、自社の個人情報保護方針と取得目的の範囲内でご利用ください。ブラウザの履歴削除等による消失を防ぐため、PCフォルダ自動保存または定期的なJSONバックアップをご利用ください。本アプリの利用により生じたデータ消失・損害等について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポートには対応しておりません。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

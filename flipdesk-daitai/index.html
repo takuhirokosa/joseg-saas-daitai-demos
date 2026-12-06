@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ECクーポン＆カゴ落ち防止Web接客ビルダー｜Flipdesk代替・無料体験版</title>
+    <meta
+      name="description"
+      content="中小ECショップ・自社サイト向けの初回クーポン訴求・送料無料ライン案内・カゴ落ち防止バナー設計、自社サイト埋込用軽量JSタグ生成、クーポン台帳＆月額5万円対比のROI試算をブラウザ内完結で試せるFlipdesk代替の無料体験版アプリ。"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-title">ECクーポン＆Web接客ビルダー</span>
+          <span class="brand-badge">Flipdesk代替・無料体験版</span>
+        </div>
+        <nav class="main-tabs" id="main-tabs" aria-label="メインメニュー">
+          <button type="button" class="tab-btn active" data-tab="campaigns">
+            🛍️ EC接客ルール一覧
+          </button>
+          <button type="button" class="tab-btn" data-tab="simulator">
+            🎨 バナー試作＆埋込タグ
+          </button>
+          <button type="button" class="tab-btn" data-tab="coupons">🎟️ クーポン＆ROI試算</button>
+          <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="notice-banner" role="note" aria-label="ご利用上の注意">
+      <div class="notice-banner-inner">
+        <span class="notice-tag">ブラウザ内保存・外部送信なし</span>
+        <span class="notice-text">
+          作成したEC接客ルール・クーポン台帳はお使いのブラウザ内（または選んだPCフォルダ）だけに保存され、外部サーバーへ一切送信されません。
+          <strong
+            >この画面から本番ECサイトへ自動配信されたり、有人チャット・LINE公式アカウント・ヒートマップ計測が自動実行されたりすることはありません</strong
+          >（生成された軽量JavaScriptタグを自社ECのフッター等へ設置してご活用ください）。
+        </span>
+      </div>
+    </div>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <section id="tab-campaigns" class="tab-panel" aria-label="EC接客ルール一覧"></section>
+      <section
+        id="tab-simulator"
+        class="tab-panel hidden"
+        aria-label="接客バナー試作と埋込タグ発行"
+      ></section>
+      <section
+        id="tab-coupons"
+        class="tab-panel hidden"
+        aria-label="クーポン台帳とROI試算"
+      ></section>
+      <section id="tab-data" class="tab-panel hidden" aria-label="データ管理"></section>
+    </main>
+
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/flipdesk-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリは中小ECショップ・自社サイト向けに、初回クーポン訴求・送料無料ライン案内・カゴ落ち防止バナーの設計と軽量埋込タグ生成を体験するための無料参考ツールです。入力データはご利用のブラウザ内、またはお客様が選択したPCフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。クーポン割引条件の適用自体はECカート（Shopify／BASE／MakeShop／カラーミー等）側の設定で行い、景品表示法（二重価格・期間限定表記等）に適合するよう自社で確認のうえ運用してください。本アプリの利用により生じたデータ消失・サイト不具合・損害等について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポートには対応しておりません。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

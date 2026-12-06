@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>予約フォーム・予約枠＆顧客台帳ボード｜SELECTTYPE代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ブラウザ内完結で動くSELECTTYPE代替の予約フォーム・予約枠＆顧客台帳ボード無料体験版。PCフォルダ自動保存、CSV出力、JSONバックアップ対応。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">SELECTTYPE代替・無料体験版</span>
+          <h1 class="brand-title">予約フォーム・予約枠＆顧客台帳ボード</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-new">
+            ＋ 新規予約を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先: ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="btn-bar-connect">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="btn-bar-reconnect">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-bar-data">データ管理</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データの<strong>外部送信は一切ありません</strong>。
+        外部からの24時間オンライン自動受付にはクラウドDB連携が必要ですが、電話・LINE・メール経由の予約受付や予約枠ごとの定員管理・顧客アンケート台帳としてすぐにお試しいただけます。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. 予約枠・受付一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. 予約・顧客の登録
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. 予約フォーム・枠設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ保存・バックアップ
+        </button>
+      </nav>
+
+      <!-- Tab 1: Reservation List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="予約集計">
+          <div class="kpi-card">
+            <div class="kpi-label">登録予約件数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">受付確定</div>
+            <div class="kpi-value is-primary" id="kpi-confirmed">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">仮予約・確認待ち</div>
+            <div class="kpi-value is-warning" id="kpi-pending">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">参加・来店完了</div>
+            <div class="kpi-value is-success" id="kpi-done">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">予約枠・顧客台帳の絞り込み</h2>
+              <p class="card-subtitle">
+                予約フォーム・開催枠・ステータスで絞り込み、ワンクリックで確定・完了へ切り替えられます
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-reset-filters">条件をクリア</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-keyword">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-keyword"
+                placeholder="顧客名・会社名・メール・枠名・アンケートメモで検索"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-slot">予約フォーム・枠</label>
+              <select id="filter-slot"></select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="all">すべてのステータス</option>
+                <option value="pending">仮予約</option>
+                <option value="confirmed">確定済</option>
+                <option value="done">完了</option>
+                <option value="cancelled">キャンセル</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="type-chips" aria-label="フォーム種別クイック絞り込み"></div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="list-count-text">0件を表示中</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-list-new">
+            ＋ 新規予約を登録
+          </button>
+        </div>
+
+        <div class="record-list" id="booking-list"></div>
+      </section>
+
+      <!-- Tab 2: Reservation Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規予約・顧客の登録</h2>
+              <p class="card-subtitle">
+                予約フォームの受付情報・人数・事前アンケート回答を1画面で登録・編集できます
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="form-edit-banner">
+            <span id="form-edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="btn-cancel-edit">
+              編集をキャンセルして新規作成へ
+            </button>
+          </div>
+
+          <form id="booking-form" novalidate>
+            <input type="hidden" id="f-id" />
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="f-date">予約日<span class="req">*</span></label>
+                <input type="date" id="f-date" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-time">開始時刻<span class="req">*</span></label>
+                <input type="time" id="f-time" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-slot"
+                  >予約フォーム・枠<span class="req">*</span></label
+                >
+                <select id="f-slot" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-resource">担当・会場</label>
+                <select id="f-resource"></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-customer"
+                  >お名前（申込者）<span class="req">*</span></label
+                >
+                <input type="text" id="f-customer" placeholder="例：高橋 誠" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-company">会社名・団体名</label>
+                <input type="text" id="f-company" placeholder="例：株式会社みらい工務店" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-contact">メール／電話番号</label>
+                <input
+                  type="text"
+                  id="f-contact"
+                  placeholder="例：takahashi@mirai.example / 090-1234-5678"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-people">予約人数</label>
+                <input type="number" id="f-people" min="1" max="100" value="1" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-status">受付ステータス</label>
+                <select id="f-status">
+                  <option value="confirmed">確定済</option>
+                  <option value="pending">仮予約</option>
+                  <option value="done">完了</option>
+                  <option value="cancelled">キャンセル</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-channel">流入経路</label>
+                <input
+                  type="text"
+                  id="f-channel"
+                  placeholder="例：公式サイト埋め込み / LINE / 電話"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="f-memo">事前アンケート回答・ご要望メモ</label>
+                <textarea
+                  id="f-memo"
+                  placeholder="例：事前質問「導入費用の目安を知りたい」。オンラインURL送付済。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-form-submit">
+                予約を保存する
+              </button>
+              <button type="button" class="btn" id="btn-form-clear">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master Settings -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">予約フォーム・枠マスタ</h2>
+                <p class="card-subtitle">受付枠の名称・種別・定員・料金を自由にカスタマイズ</p>
+              </div>
+            </div>
+            <div class="master-list" id="slot-master-list"></div>
+            <form id="slot-form" class="master-form" novalidate>
+              <input type="hidden" id="ms-id" />
+              <div class="field-group">
+                <label class="field-label" for="ms-name">予約枠名<span class="req">*</span></label>
+                <input
+                  type="text"
+                  id="ms-name"
+                  placeholder="例：オンライン無料導入相談（45分）"
+                  required
+                />
+              </div>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="ms-type">種別</label>
+                  <select id="ms-type">
+                    <option value="個別相談">個別相談</option>
+                    <option value="セミナー・イベント">セミナー・イベント</option>
+                    <option value="見学・来店">見学・来店</option>
+                    <option value="施設・スタジオ">施設・スタジオ</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="ms-capacity">定員（名）</label>
+                  <input type="number" id="ms-capacity" min="1" value="1" />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="ms-price">参加費・料金（円）</label>
+                <input type="number" id="ms-price" min="0" value="0" />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-ms-submit">
+                  予約枠を追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-ms-cancel">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">担当・会場リソースマスタ</h2>
+                <p class="card-subtitle">担当者・会議室・Zoom枠などを登録して割り当てます</p>
+              </div>
+            </div>
+            <div class="master-list" id="resource-master-list"></div>
+            <form id="resource-form" class="master-form" novalidate>
+              <input type="hidden" id="mr-id" />
+              <div class="field-group">
+                <label class="field-label" for="mr-name"
+                  >担当・会場名<span class="req">*</span></label
+                >
+                <input type="text" id="mr-name" placeholder="例：Zoom第1ルーム（佐藤）" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="mr-note">補足メモ</label>
+                <input type="text" id="mr-note" placeholder="例：法人相談・画面共有あり" />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-mr-submit">
+                  リソースを追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-mr-cancel">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data Management -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>PCフォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge
+              等の対応ブラウザでは、PC内の任意フォルダ（OneDrive・Googleドライブ同期フォルダ含む）を指定し、変更のたびに
+              <code>selecttype-board-data.json</code>
+              へ自動保存できます。非対応ブラウザではブラウザ内（localStorage）へ自動保存されます。
+            </p>
+            <div class="storage-detail" id="data-fs-status">
+              現在の保存先: ブラウザ内保存（localStorage）
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-fs-connect">
+                保存フォルダを選択
+              </button>
+              <button type="button" class="btn btn-warning btn-sm hidden" id="btn-fs-reconnect">
+                前回のフォルダへ再接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btn-fs-disconnect">
+                フォルダ連携を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>CSVエクスポート（UTF-8 BOM付）</h3>
+            <p>
+              予約台帳・顧客情報・アンケートメモを、Excelで文字化けせずに開ける
+              UTF-8（BOM付）CSV形式でダウンロードします。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">
+                CSVをダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>JSONバックアップ＆復元</h3>
+            <p>
+              予約データ・予約枠マスタ・担当リソース設定をまるごとJSONファイルで保存・復元できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">
+                JSONバックアップを保存
+              </button>
+              <label class="btn btn-sm file-btn" for="input-import-json">
+                JSONファイルから復元
+              </label>
+              <input
+                type="file"
+                id="input-import-json"
+                accept="application/json,.json"
+                class="hidden"
+              />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>サンプル再投入・全データ初期化</h3>
+            <p>
+              動作検証用に初期サンプルデータ（予約6件、予約枠4種、担当・会場4件）を再投入したり、全データを0件に初期化できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="btn-reseed-sample">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all">
+                全データを初期化（0件）
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/selecttype-ai-jisaku-daitai">解説記事へ戻る（SELECTTYPE代替）</a>
+          <a href="/app-kaihatsu">無料AIアプリ・ツール一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作する無料動作体験版です。入力データの外部送信は行いません。
+          URL共有による自動同期には対応していないため、複数人でのデータ共有時はJSONバックアップや共有フォルダ自動保存をご活用ください。
+          ご利用は自己責任となり、個別サポートおよび動作保証の対象外です。
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

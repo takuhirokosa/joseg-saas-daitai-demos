@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web接客チャットボット・FAQ応答＆問い合わせ台帳｜チャットプラス代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ブラウザ内完結で動くチャットプラス代替のWeb接客チャットボット・FAQ応答＆問い合わせ台帳無料体験版。PCフォルダ自動保存、CSV出力、JSONバックアップ対応。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">チャットプラス代替・無料体験版</span>
+          <h1 class="brand-title">Web接客チャットボット・FAQ応答＆問い合わせ台帳</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-new">
+            ＋ 問い合わせを起票
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先: ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="btn-bar-connect">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="btn-bar-reconnect">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-bar-data">データ管理</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データの<strong>外部送信は一切ありません</strong>。
+        自社Webサイト上へのリアルタイム有人チャット窓埋め込みや外部CRM連携にはクラウド基盤が必要ですが、チャットボットの「FAQシナリオ自動応答テスト」「返信文コピー」「有人エスカレーション・問い合わせ台帳管理」を1画面で検証・運用できます。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. ボット応答＆問い合わせ台帳
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. 問い合わせ登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. FAQシナリオ・担当者設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ保存・バックアップ
+        </button>
+      </nav>
+
+      <!-- Tab 1: Chatbot Simulator & Inquiry Desk -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="問い合わせ対応サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">登録問い合わせ数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未対応・有人対応中</div>
+            <div class="kpi-value is-danger" id="kpi-open">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ボット自動解決</div>
+            <div class="kpi-value is-primary" id="kpi-bot">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">対応完了</div>
+            <div class="kpi-value is-success" id="kpi-closed">0件</div>
+          </div>
+        </div>
+
+        <!-- Chatbot Quick Test -->
+        <div class="card bot-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">チャットボットFAQ自動応答シミュレーター</h2>
+              <p class="card-subtitle">
+                お客様の質問文やキーワードを入力すると、登録済みFAQシナリオから最適回答を即時提案します
+              </p>
+            </div>
+          </div>
+
+          <div class="bot-input-row">
+            <input
+              type="text"
+              id="bot-query-input"
+              placeholder="例：インボイス対応の請求書は発行できますか？ / 解約したい / 納期はいつ？"
+              aria-label="チャットボットへテスト質問を入力"
+            />
+            <button type="button" class="btn btn-primary" id="btn-bot-test">
+              ボット応答テスト
+            </button>
+          </div>
+
+          <div
+            class="status-chips"
+            id="bot-quick-chips"
+            aria-label="よくある質問クイックテスト"
+          ></div>
+
+          <div class="bot-result hidden" id="bot-result-box">
+            <div class="bot-result-head">
+              <strong id="bot-result-title">マッチしたFAQシナリオ</strong>
+              <span class="badge badge-accent" id="bot-result-cat">カテゴリ</span>
+            </div>
+            <div class="bot-reply-text" id="bot-result-reply"></div>
+            <div class="btn-row" style="margin-top: 10px">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-bot-copy">
+                回答文をコピー
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-bot-to-ticket">
+                この内容で問い合わせ台帳へ起票
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">問い合わせ対応台帳</h2>
+              <p class="card-subtitle">
+                「ボット解決にする」「対応完了にする」でステータスをワンクリック更新できます
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-reset-filters">条件をクリア</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-keyword">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-keyword"
+                placeholder="顧客名・企業名・問い合わせ内容・回答メモで検索"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-category">カテゴリ</label>
+              <select id="filter-category"></select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-status">対応ステータス</label>
+              <select id="filter-status">
+                <option value="all">すべてのステータス</option>
+                <option value="open">未対応</option>
+                <option value="escalated">有人対応中</option>
+                <option value="bot_solved">ボット自動解決</option>
+                <option value="closed">対応完了</option>
+              </select>
+            </div>
+          </div>
+
+          <div
+            class="status-chips"
+            id="channel-chips"
+            aria-label="流入チャネルクイック絞り込み"
+          ></div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="list-count-text">0件を表示中</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-list-new">
+            ＋ 問い合わせを起票
+          </button>
+        </div>
+
+        <div class="record-list" id="inquiry-list"></div>
+      </section>
+
+      <!-- Tab 2: Inquiry Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">問い合わせの新規起票・対応記録</h2>
+              <p class="card-subtitle">
+                Webチャット・LINE・メール等で受けた問い合わせと、ボット／有人回答を一元記録できます
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="form-edit-banner">
+            <span id="form-edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="btn-cancel-edit">
+              編集をキャンセルして新規作成へ
+            </button>
+          </div>
+
+          <form id="inquiry-form" novalidate>
+            <input type="hidden" id="f-id" />
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="f-customer"
+                  >お客様氏名<span class="req">*</span></label
+                >
+                <input type="text" id="f-customer" placeholder="例：松本 裕太" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-company">企業・店舗名</label>
+                <input
+                  type="text"
+                  id="f-company"
+                  placeholder="例：株式会社名駅テックソリューションズ"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-date">受付日<span class="req">*</span></label>
+                <input type="date" id="f-date" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-channel">受付チャネル</label>
+                <select id="f-channel">
+                  <option value="Webチャット">Webチャット</option>
+                  <option value="LINE公式">LINE公式</option>
+                  <option value="メール">メール</option>
+                  <option value="電話">電話</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-category">問い合わせカテゴリ</label>
+                <select id="f-category">
+                  <option value="料金・見積">料金・見積</option>
+                  <option value="配送・納期">配送・納期</option>
+                  <option value="ログイン・アカウント">ログイン・アカウント</option>
+                  <option value="請求書・インボイス">請求書・インボイス</option>
+                  <option value="資料請求・デモ予約">資料請求・デモ予約</option>
+                  <option value="解約・プラン変更">解約・プラン変更</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-staff">担当スタッフ</label>
+                <select id="f-staff"></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-priority">優先度</label>
+                <select id="f-priority">
+                  <option value="高">高（至急）</option>
+                  <option value="中" selected>中（通常）</option>
+                  <option value="低">低（参考）</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-status">対応ステータス</label>
+                <select id="f-status">
+                  <option value="open">未対応</option>
+                  <option value="escalated">有人対応中</option>
+                  <option value="bot_solved">ボット自動解決</option>
+                  <option value="closed">対応完了</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="f-question"
+                  >問い合わせ内容<span class="req">*</span></label
+                >
+                <textarea
+                  id="f-question"
+                  rows="3"
+                  placeholder="例：法人向け30名プランの見積書とセキュリティチェックシートの送付をお願いできますか？"
+                  required
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="f-reply">ボット提示回答・有人返信メモ</label>
+                <textarea
+                  id="f-reply"
+                  rows="3"
+                  placeholder="例：ボットで概算料金表を案内後、営業担当の川村よりPDF見積書を本日16時までに送付予定。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-form-submit">
+                問い合わせを保存
+              </button>
+              <button type="button" class="btn" id="btn-form-clear">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: FAQ Scenarios & Staff Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">チャットボットFAQシナリオ設定</h2>
+                <p class="card-subtitle">
+                  トリガーキーワード（カンマ区切り）とボット自動回答文を登録できます
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="faq-master-list"></div>
+
+            <form id="faq-form" class="master-form" novalidate>
+              <input type="hidden" id="mf-id" />
+              <div class="field-group">
+                <label class="field-label" for="mf-title"
+                  >FAQ質問タイトル<span class="req">*</span></label
+                >
+                <input
+                  type="text"
+                  id="mf-title"
+                  placeholder="例：請求書払い・インボイス対応について"
+                  required
+                />
+              </div>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="mf-category">カテゴリ</label>
+                  <select id="mf-category">
+                    <option value="料金・見積">料金・見積</option>
+                    <option value="配送・納期">配送・納期</option>
+                    <option value="ログイン・アカウント">ログイン・アカウント</option>
+                    <option value="請求書・インボイス">請求書・インボイス</option>
+                    <option value="資料請求・デモ予約">資料請求・デモ予約</option>
+                    <option value="解約・プラン変更">解約・プラン変更</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="mf-keywords"
+                    >トリガーキーワード（カンマ区切り）</label
+                  >
+                  <input
+                    type="text"
+                    id="mf-keywords"
+                    placeholder="例：請求書,インボイス,領収書,振込"
+                  />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="mf-answer"
+                  >ボット自動回答文<span class="req">*</span></label
+                >
+                <textarea
+                  id="mf-answer"
+                  rows="3"
+                  placeholder="例：法人様は月末締め翌月末払いの請求書払いに対応しております。適格請求書発行事業者番号も記載されます。"
+                  required
+                ></textarea>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-mf-submit">
+                  FAQシナリオを追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-mf-cancel">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">有人対応スタッフ・部署マスタ</h2>
+                <p class="card-subtitle">エスカレーション先の担当者を管理します</p>
+              </div>
+            </div>
+
+            <div class="master-list" id="staff-master-list"></div>
+
+            <form id="staff-form" class="master-form" novalidate>
+              <input type="hidden" id="ms-id" />
+              <div class="field-group">
+                <label class="field-label" for="ms-name">担当者名<span class="req">*</span></label>
+                <input type="text" id="ms-name" placeholder="例：川村 亮" required />
+              </div>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="ms-dept">担当部署・役割</label>
+                  <input type="text" id="ms-dept" placeholder="例：カスタマーサポート" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="ms-note">対応メモ</label>
+                  <input type="text" id="ms-note" placeholder="例：平日9:00〜18:00対応" />
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-ms-submit">
+                  担当者を追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-ms-cancel">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data Management -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>PCフォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge
+              等の対応ブラウザでは、PC内の任意フォルダ（OneDrive・Googleドライブ同期フォルダ含む）を指定し、変更のたびに
+              <code>chatplus-desk-data.json</code>
+              へ自動保存できます。非対応ブラウザではブラウザ内（localStorage）へ自動保存されます。
+            </p>
+            <div class="storage-detail" id="data-fs-status">
+              現在の保存先: ブラウザ内保存（localStorage）
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-fs-connect">
+                保存フォルダを選択
+              </button>
+              <button type="button" class="btn btn-warning btn-sm hidden" id="btn-fs-reconnect">
+                前回のフォルダへ再接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btn-fs-disconnect">
+                フォルダ連携を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>CSVエクスポート（UTF-8 BOM付）</h3>
+            <p>
+              問い合わせ一覧・企業名・チャネル・カテゴリ・対応ステータス・回答メモを、Excelで文字化けせずに開ける
+              UTF-8（BOM付）CSV形式で出力します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">
+                CSVをダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>JSONバックアップ＆復元</h3>
+            <p>
+              問い合わせ台帳・チャットボットFAQシナリオ・担当者マスタをまるごとJSONファイルで保存・復元できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">
+                JSONバックアップを保存
+              </button>
+              <label class="btn btn-sm file-btn" for="input-import-json">
+                JSONファイルから復元
+              </label>
+              <input
+                type="file"
+                id="input-import-json"
+                accept="application/json,.json"
+                class="hidden"
+              />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>サンプル再投入・全データ初期化</h3>
+            <p>
+              動作検証用に初期サンプルデータ（問い合わせ6件、FAQシナリオ5種、担当者3名）を再投入したり、問い合わせ台帳を0件に初期化できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="btn-reseed-sample">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all">
+                問い合わせ台帳を初期化（0件）
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/chatplus-ai-jisaku-daitai">解説記事へ戻る（チャットプラス代替）</a>
+          <a href="/app-kaihatsu">無料AIアプリ・ツール一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作する無料動作体験版です。入力データの外部送信は行いません。
+          URL共有による自動同期には対応していないため、複数人でのデータ共有時はJSONバックアップや共有フォルダ自動保存をご活用ください。
+          ご利用は自己責任となり、個別サポートおよび動作保証の対象外です。
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

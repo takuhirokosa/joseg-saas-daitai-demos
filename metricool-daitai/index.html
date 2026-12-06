@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SNS投稿管理＆月次リーチ・クリック集計ダッシュボード｜Metricool代替・無料体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-title">SNS投稿管理＆月次リーチ・クリック集計ダッシュボード</span>
+          <span class="brand-badge">Metricool代替・無料体験版</span>
+        </div>
+        <nav class="main-tabs" id="main-tabs" aria-label="メインメニュー">
+          <button type="button" class="tab-btn active" data-tab="dashboard">
+            月次ダッシュボード
+          </button>
+          <button type="button" class="tab-btn" data-tab="posts">投稿・実績一覧</button>
+          <button type="button" class="tab-btn" data-tab="form">投稿＆実績を登録</button>
+          <button type="button" class="tab-btn" data-tab="data">データ管理・CSV</button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="notice-banner" role="note" aria-label="ご利用上の注意">
+      <div class="notice-banner-inner">
+        <span class="notice-tag">ブラウザ内完結・外部送信なし</span>
+        <span class="notice-text">
+          入力した投稿データや月次実績はお使いのブラウザ内（または選んだPCフォルダ）だけに保存され、外部サーバーへは一切送信されません。
+          <strong
+            >各SNSからの実績値自動取得・自動投稿には各社公式APIまたはGAS（Google Apps
+            Script）連携が必要</strong
+          >です。本体験版は投稿企画の整理・手動実績入力によるER/CTR自動計算・月次レポートCSV出力までを無料でお試しいただけます。
+        </span>
+      </div>
+    </div>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <section
+        id="tab-dashboard"
+        class="tab-panel"
+        data-panel="dashboard"
+        aria-label="月次ダッシュボード"
+      ></section>
+      <section
+        id="tab-posts"
+        class="tab-panel hidden"
+        data-panel="posts"
+        aria-label="投稿・実績一覧"
+      ></section>
+      <section
+        id="tab-form"
+        class="tab-panel hidden"
+        data-panel="form"
+        aria-label="投稿＆実績を登録"
+      ></section>
+      <section
+        id="tab-data"
+        class="tab-panel hidden"
+        data-panel="data"
+        aria-label="データ管理・CSV"
+      ></section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/metricool-ai-jisaku-daitai">Metricool代替・AI自作の解説記事に戻る</a>
+          <a href="/app-kaihatsu">自社専用の本番化・アプリ開発記事一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリはブラウザ内完結の無料体験版です。入力されたデータはご利用のブラウザ内（localStorage）、またはお客様が選択したPCフォルダのみに保存され、外部サーバーや各SNSへ自動送信されません。各SNSからの数値自動取得や自動投稿には各社公式APIまたはGAS連携の実装が別途必要です。ブラウザ履歴削除によるデータ消失を防ぐため、PCフォルダ自動保存または定期的なJSON/CSVバックアップをご利用ください。本アプリの利用により生じた損害等について開発者は一切の責任を負いません。無償公開のため個別サポートは対象外です。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

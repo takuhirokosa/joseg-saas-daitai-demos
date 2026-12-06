@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>業務フロー自動化・トリガー＆実行ログ管理ボード｜Power Automate代替（体験版）</title>
+    <meta
+      name="description"
+      content="Microsoft Power Automateの業務フロー棚卸し・代替GAS/Webhookコード生成・実行ログ管理をブラウザ内完結で試せる無料体験版アプリ。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Power Automate代替・無料体験版</span>
+          <h1 class="brand-title">業務フロー自動化・トリガー＆実行ログ管理ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewFlowBtn">
+            ＋ 新規フロー登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          ブラウザ内保存（localStorage）で稼働中
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="barConnectFolderBtn">
+            保存フォルダを選ぶ
+          </button>
+          <button type="button" class="btn btn-sm btn-warning hidden" id="barReconnectFolderBtn">
+            フォルダを再接続
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="barDisconnectFolderBtn">
+            連携を解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データや実行ログの<strong>外部送信は一切行いません</strong>。
+        生成されたGAS／Webhookコードは参考テンプレートのため、<strong
+          >必ず自社の Google Apps Script 等へ貼り付けて動作テストの上</strong
+        >でご利用ください。利用に伴う不具合・データ損失等は<strong>自己責任</strong>となり、<strong>個別サポート対象外</strong>です。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="メイン機能メニュー">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+        >
+          1. フロー一覧・コード生成
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="form">
+          2. フロー登録・編集
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="logs">
+          3. 実行ログ・接続先管理
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="data">
+          4. 保存・バックアップ
+        </button>
+      </nav>
+
+      <!-- Tab 1: Flow List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="主要KPI">
+          <div class="kpi-card">
+            <div class="kpi-label">登録業務フロー数</div>
+            <div class="kpi-value" id="kpiTotalFlows">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">月間想定実行回数</div>
+            <div class="kpi-value is-accent" id="kpiTotalRuns">0 回/月</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">自作移行済</div>
+            <div class="kpi-value is-success" id="kpiMigratedCount">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">直近ログ成功率</div>
+            <div class="kpi-value is-primary" id="kpiLogSuccessRate">0%</div>
+            <div class="kpi-note" id="kpiLogCountNote">記録ログ 0 件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="searchInput">キーワード検索</label>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="フロー名・トリガー・アクション・メモで検索"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterTrigger">トリガー種別</label>
+              <select id="filterTrigger">
+                <option value="">すべて</option>
+                <option value="フォーム送信">フォーム送信</option>
+                <option value="定期タイマー">定期タイマー</option>
+                <option value="メール受信">メール受信</option>
+                <option value="シート・Excel更新">シート・Excel更新</option>
+                <option value="Webhook">Webhook</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">移行ステータス</label>
+              <select id="filterStatus">
+                <option value="">すべて</option>
+                <option value="自作移行済">自作移行済</option>
+                <option value="移行候補">移行候補</option>
+                <option value="PA継続">PA継続</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label">&nbsp;</label>
+              <button type="button" class="btn" id="resetFiltersBtn">条件リセット</button>
+            </div>
+          </div>
+
+          <div class="status-chips" id="statusChips" aria-label="ステータス絞り込み"></div>
+        </div>
+
+        <div id="flowList" class="record-list"></div>
+      </section>
+
+      <!-- Tab 2: Flow Form & Live Code -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="formTitle">新規業務フローの登録</h2>
+              <p class="card-subtitle">
+                トリガーと通知・処理先を選ぶだけで、Power
+                Automate代替のGAS／Webhookコードをリアルタイム生成します。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="flowEditBanner">
+            <span id="flowEditBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancelFlowEditBtn">
+              編集をやめて新規登録へ
+            </button>
+          </div>
+
+          <div class="recipe-apply-bar">
+            <label class="field-label" for="applyRecipeSelect">定番レシピから入力を反映：</label>
+            <select id="applyRecipeSelect">
+              <option value="">（レシピを選択して反映）</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-secondary" id="applyRecipeBtn">
+              入力欄に反映
+            </button>
+          </div>
+
+          <form id="flowForm" novalidate>
+            <input type="hidden" id="flowId" />
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="flowName">
+                  業務フロー名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="flowName"
+                  required
+                  placeholder="例：社内申請フォーム受付 → Teams承認チャンネル即時通知"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="flowTrigger">
+                  トリガー<span class="req">*</span>
+                </label>
+                <select id="flowTrigger" required>
+                  <option value="フォーム送信">フォーム送信</option>
+                  <option value="定期タイマー">定期タイマー</option>
+                  <option value="メール受信">メール受信</option>
+                  <option value="シート・Excel更新">シート・Excel更新</option>
+                  <option value="Webhook">Webhook</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="flowAction">
+                  アクション先<span class="req">*</span>
+                </label>
+                <select id="flowAction" required>
+                  <option value="Teams通知">Teams通知</option>
+                  <option value="メール送信">メール送信</option>
+                  <option value="シート記録">シート記録</option>
+                  <option value="Slack通知">Slack通知</option>
+                  <option value="Chatwork通知">Chatwork通知</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="flowStatus">
+                  移行ステータス<span class="req">*</span>
+                </label>
+                <select id="flowStatus" required>
+                  <option value="移行候補">移行候補</option>
+                  <option value="自作移行済">自作移行済</option>
+                  <option value="PA継続">PA継続</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="flowMonthlyRuns">
+                  月間想定実行回数<span class="req">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="flowMonthlyRuns"
+                  min="0"
+                  step="10"
+                  value="300"
+                  required
+                  placeholder="例：300"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="flowFrequency">
+                  実行スケジュール／頻度<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="flowFrequency"
+                  required
+                  placeholder="例：リアルタイム、毎営業日 8:30、15分ごと"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="flowOwner">担当部署・担当者</label>
+                <input type="text" id="flowOwner" placeholder="例：総務部・佐藤" />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="flowMemo">分岐条件・移行メモ</label>
+                <textarea
+                  id="flowMemo"
+                  placeholder="例：件名に「請求書」を含む未読メールのみ対象。処理済みフラグで二重実行を防止。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row" style="margin-top: 16px">
+              <button type="submit" class="btn btn-primary" id="flowSubmitBtn">
+                フローを登録する
+              </button>
+              <button type="button" class="btn" id="flowResetBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">ライブ自動生成 代替GAS / Webhook コード</h3>
+              <p class="card-subtitle">
+                上のフォーム内容に合わせてリアルタイム更新されます。Teams Workflows
+                Webhook・メール・スプレッドシート連携のひな形として使えます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="copyLiveCodeBtn">
+              生成コードをコピー
+            </button>
+          </div>
+
+          <div class="code-preview-wrap">
+            <div class="code-preview-header">
+              <span id="liveCodeFilename">PowerAutomateAlt.gs</span>
+              <span id="liveCodeSummary">フォーム送信 → Teams通知</span>
+            </div>
+            <pre class="code-preview-pre"><code id="liveGeneratedCode"></code></pre>
+          </div>
+          <p class="form-hint">
+            ※Teams Webhook
+            URLやAPIトークンはコードへ直書きせず、スクリプトプロパティ等の安全な領域へ登録して運用してください。
+          </p>
+        </div>
+      </section>
+
+      <!-- Tab 3: Execution Logs & Connectors -->
+      <section class="tab-panel hidden" id="panel-logs" data-panel="logs">
+        <div class="master-grid">
+          <!-- 実行ログ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">トリガー実行ログ履歴</h2>
+                <p class="card-subtitle">
+                  各業務フローの稼働状況・所要時間・エラー詳細を記録して障害対応や棚卸しに活用できます。
+                </p>
+              </div>
+            </div>
+
+            <div class="log-filter-row">
+              <select id="logFilterStatus" aria-label="ログ結果絞り込み">
+                <option value="">結果：すべて</option>
+                <option value="成功">成功</option>
+                <option value="警告">警告</option>
+                <option value="エラー">エラー</option>
+              </select>
+              <button type="button" class="btn btn-danger btn-sm" id="clearLogsBtn">
+                ログを全消去
+              </button>
+            </div>
+
+            <div id="logList" class="master-list"></div>
+
+            <form id="logForm" class="master-form" novalidate>
+              <h3 class="sub-heading">手動で実行ログを記録</h3>
+              <div class="field-group">
+                <label class="field-label" for="logFlowSelect"
+                  >対象フロー<span class="req">*</span></label
+                >
+                <select id="logFlowSelect" required></select>
+              </div>
+              <div class="master-form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="logResult">実行結果</label>
+                  <select id="logResult">
+                    <option value="成功">成功</option>
+                    <option value="警告">警告</option>
+                    <option value="エラー">エラー</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="logDurationMs">処理時間（ms）</label>
+                  <input type="number" id="logDurationMs" min="10" value="420" />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="logMessage"
+                  >実行メモ・エラー内容<span class="req">*</span></label
+                >
+                <input
+                  type="text"
+                  id="logMessage"
+                  required
+                  placeholder="例：新規申請1件をTeams承認チャンネルへ通知完了"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm">ログを追加</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 接続先コネクタメモ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">接続先コネクタ・認証メモ</h2>
+                <p class="card-subtitle">
+                  Teams・Outlook・SharePoint・Google等の接続方式メモを管理します（秘密鍵や実トークンは入力しないでください）。
+                </p>
+              </div>
+            </div>
+
+            <div id="connectorList" class="master-list"></div>
+
+            <div class="edit-banner hidden" id="connectorEditBanner">
+              <span id="connectorEditBannerText">コネクタ編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelConnectorEditBtn">
+                キャンセル
+              </button>
+            </div>
+
+            <form id="connectorForm" class="master-form" novalidate>
+              <input type="hidden" id="connectorId" />
+              <div class="field-group">
+                <label class="field-label" for="connectorName">
+                  接続先サービス名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="connectorName"
+                  required
+                  placeholder="例：Microsoft Teams、Outlook、Google Sheets"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="connectorPurpose">
+                  用途<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="connectorPurpose"
+                  required
+                  placeholder="例：承認依頼・障害アラートの即時通知"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="connectorAuthType">
+                  接続・認証方式<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="connectorAuthType"
+                  required
+                  placeholder="例：Workflows Webhook URL、GAS標準サービス"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="connectorSubmitBtn">
+                  接続先を追加
+                </button>
+                <button type="button" class="btn btn-sm" id="connectorResetBtn">クリア</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                すべてのデータはブラウザ内（localStorage）または選択したローカルフォルダへ自動保存されます。サーバーへの送信は行いません。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. ローカルフォルダ自動保存（File System Access API）</h3>
+              <p id="dataFolderDetail">
+                Chrome / Edge 等の対応ブラウザでは、PC内の任意フォルダを選ぶと
+                <code>powerautomate-daitai-data.json</code>
+                へ変更のたびに自動保存できます。非対応ブラウザでは自動的にブラウザ内保存（localStorage）へフォールバックします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="dataConnectFolderBtn">
+                  保存フォルダを選ぶ
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-warning btn-sm hidden"
+                  id="dataReconnectFolderBtn"
+                >
+                  フォルダを再接続
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm hidden"
+                  id="dataSaveFolderNowBtn"
+                >
+                  今すぐフォルダへ保存
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="dataDisconnectFolderBtn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. CSV出力（UTF-8 BOM付）</h3>
+              <p>
+                業務フロー一覧・実行ログ履歴を、Excelで文字化けしにくいUTF-8（BOM付き）CSVとして書き出します。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportFlowsCsvBtn">
+                  フロー一覧CSV
+                </button>
+                <button type="button" class="btn btn-sm" id="exportLogsCsvBtn">実行ログCSV</button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSONバックアップ保存・復元</h3>
+              <p>業務フロー・実行ログ・接続先コネクタをまとめてJSON形式で保存・復元できます。</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportJsonBtn">
+                  JSONを保存
+                </button>
+                <label class="btn btn-sm" for="importJsonInput">JSONから復元</label>
+                <input
+                  type="file"
+                  id="importJsonInput"
+                  accept=".json,application/json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>4. サンプルデータの復元・全データ初期化</h3>
+              <p>
+                体験用の日本企業サンプル（フロー6件・実行ログ6件・コネクタ4件）を復元するか、全データを0件に初期化します。実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                  サンプルデータを復元
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="resetAllDataBtn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/powerautomate-ai-jisaku-daitai">Power Automate代替・解説記事に戻る</a>
+          <a href="/app-kaihatsu">業務アプリ開発・相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズ研究室</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本ツールはブラウザ内完結で動作し、入力データの外部送信は一切行いません。生成したGAS／Webhookコードは必ず自社環境へ貼り付けて動作テストの上でご利用ください。ご利用に伴う結果や損害はすべて自己責任とし、本無料体験版に関する個別サポートは対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

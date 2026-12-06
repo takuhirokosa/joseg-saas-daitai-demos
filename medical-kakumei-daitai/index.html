@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小規模院向け予約・順番・受付ボード｜メディカル革命 byGMO代替・無料体験版</title>
+    <meta
+      name="description"
+      content="メディカル革命 byGMOの代わりに、本日の予約・順番待ち、新規予約と来院受付、診察ステータス管理をブラウザ内完結で試せる無料体験版アプリ。"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-title">小規模院 予約・順番ボード</span>
+          <span class="brand-badge">メディカル革命代替・無料体験版</span>
+        </div>
+        <nav class="main-tabs" id="main-tabs" aria-label="メインメニュー">
+          <button type="button" class="tab-btn active" data-tab="board">🏥 予約・順番待ち</button>
+          <button type="button" class="tab-btn" data-tab="reception">📝 新規予約・来院受付</button>
+          <button type="button" class="tab-btn" data-tab="status">🩺 診察ステータス</button>
+          <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="notice-banner" role="note" aria-label="ご利用上の注意">
+      <div class="notice-banner-inner">
+        <span class="notice-tag">ブラウザ内保存・外部送信なし</span>
+        <span class="notice-text"
+          >入力データはお使いのブラウザ内（または選んだPCフォルダ）だけに保存され、外部サーバーへ一切送信されません。<strong>実在の患者さまの氏名・電話番号・症状などの個人情報は入力しないでください</strong>（サンプルはすべて架空です。この画面から患者さまへの通知・電子カルテ連携は行われません）。</span
+        >
+      </div>
+    </div>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <section id="tab-board" class="tab-panel" aria-label="本日の予約と順番待ちボード"></section>
+      <section
+        id="tab-reception"
+        class="tab-panel hidden"
+        aria-label="新規予約と来院受付"
+      ></section>
+      <section id="tab-status" class="tab-panel hidden" aria-label="診察ステータス管理"></section>
+      <section id="tab-data" class="tab-panel hidden" aria-label="データ管理"></section>
+    </main>
+
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/medical-kakumei-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリは無料体験・業務フロー検討用の参考ツールです。予約・受付データはご利用のブラウザ内、またはお客様が選択したパソコン内のフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。ブラウザの履歴削除等による消失を防ぐため、PCフォルダ自動保存または定期的なJSONバックアップをご利用ください。サンプルの氏名・電話番号・症状はすべて架空のものです。本アプリは診療録（カルテ）・レセプト・オンライン診療・電子処方箋の代替ではなく、医療情報システムの安全管理に関するガイドライン等に沿った本番運用には使用できません。実在の患者さまの個人情報（要配慮個人情報）を入力しないでください。本アプリの利用により生じたデータ消失・待ち時間の誤差・損害等について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポートには対応しておりません。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

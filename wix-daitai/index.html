@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>会社案内・LPセクション編集＆HTML書き出しビルダー｜Wix代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Wix代替の無料動作体験版。会社案内・LPをセクション単位でON/OFF・並び替え編集し、そのまま公開できる1枚完結HTMLをブラウザ内で即生成できます。"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Wix代替・無料体験版</span>
+          <h1 class="brand-title">会社案内・LPセクション編集＆HTML書き出しビルダー</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-header-new" class="btn btn-primary btn-sm">
+            ＋ 新規サイトを作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>📌 ブラウザ内完結・外部サーバー送信なし：</strong>
+        サイト構成データはお使いのブラウザ内（またはPC版Chrome／Edgeで選択したPCフォルダ）にのみ保存されます。書き出した1枚HTMLファイルはCloudflare
+        Pages・Netlify・レンタルサーバー等へそのままアップロードして一般公開できます（本体験版URLをそのままお客様へ送っても公開サイトとしては表示されません）。
+      </div>
+
+      <nav class="tab-nav" id="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="list">
+          🌐 サイト一覧・プレビュー
+        </button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ セクション編集・ビルダー</button>
+        <button type="button" class="tab-btn" data-tab="master">🎨 テンプレート＆カラー設定</button>
+        <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+      </nav>
+
+      <section id="tab-content" class="tab-panel" aria-live="polite"></section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/wix-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリは会社案内・LPのセクション編集と1枚完結HTML書き出しの参考・体験版です。入力データはブラウザ内（localStorage）またはお客様が選択したPCフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。書き出したHTMLの一般公開・独自ドメイン設定・問い合わせフォーム接続はご利用者にて行ってください。本アプリの利用により生じたデータ消失・損害等について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポートの対象外です。
+        </div>
+      </div>
+    </footer>
+
+    <!-- Preview Modal -->
+    <div
+      id="preview-modal"
+      class="modal-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="サイトプレビュー"
+    >
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <h2 class="modal-title" id="preview-modal-title">プレビュー</h2>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm active-toggle" id="btn-prev-pc">💻 PC幅</button>
+            <button type="button" class="btn btn-sm" id="btn-prev-sp">📱 スマホ幅 (375px)</button>
+            <button type="button" class="btn btn-sm btn-primary" id="btn-prev-download">
+              ⬇ HTML書き出し
+            </button>
+            <button type="button" class="btn btn-sm" id="btn-prev-close">✕ 閉じる</button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div class="preview-stage" id="preview-stage">
+            <iframe
+              id="preview-iframe"
+              title="生成HTMLプレビュー"
+              sandbox="allow-same-origin"
+            ></iframe>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

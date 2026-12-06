@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>記事・固定ページ管理＆静的HTMLエクスポート簡易CMS｜WordPress.com代替・動作体験版</title>
+    <meta
+      name="description"
+      content="WordPress.com代替の無料動作体験版。ブログ記事（投稿）と固定ページをブラウザ内で一元管理し、そのまま公開できる静的HTMLを個別・一括エクスポートできる簡易CMSです。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">WordPress.com代替・無料体験版</span>
+          <h1 class="brand-title">記事・固定ページ管理＆静的HTMLエクスポート簡易CMS</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewContentBtn">
+            ＋ 新規記事・ページ作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存先：ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm hidden" id="barReconnectFolderBtn">
+            前回のフォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="barConnectFolderBtn">
+            📁 フォルダ自動保存を接続
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データは外部サーバーへ一切送信されません（お使いの端末内にのみ保存されます）。作成した記事・固定ページを実際のWebサイトとして公開するには、エクスポートした静的HTMLファイルを
+        <strong>Cloudflare Pages・Netlify・レンタルサーバー等へアップロード</strong
+        >してください（本体験版URLを共有しても公開ブログにはなりません）。ご利用は自己責任とし、個別サポート対象外です。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="list">
+          📝 記事・固定ページ一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ 記事・ページ作成</button>
+        <button type="button" class="tab-btn" data-tab="master">⚙️ サイト設定・テーマ</button>
+        <button type="button" class="tab-btn" data-tab="data">💾 保存・書き出し・初期化</button>
+      </nav>
+
+      <!-- Tab 1: List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="CMSサマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総コンテンツ数</div>
+            <div class="kpi-value" id="kpiTotal">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">公開済み</div>
+            <div class="kpi-value is-primary" id="kpiPublished">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">レビュー待ち・下書き</div>
+            <div class="kpi-value is-warning" id="kpiDraft">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">総文字数（本文）</div>
+            <div class="kpi-value" id="kpiChars">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">絞り込み＆適用テーマ</h2>
+              <p class="card-subtitle">
+                選択中のテーマとサイト設定が、プレビューおよび静的HTMLエクスポートに即時反映されます。
+              </p>
+            </div>
+            <div class="active-theme-wrap">
+              <label class="field-label" for="listThemeSelect">適用テーマ</label>
+              <select id="listThemeSelect" class="theme-inline-select"></select>
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filterSearch">キーワード検索</label>
+              <input
+                type="text"
+                id="filterSearch"
+                placeholder="タイトル・スラッグ・タグ・本文で検索"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterKind">コンテンツ種別</label>
+              <select id="filterKind">
+                <option value="all">すべて</option>
+                <option value="投稿記事">投稿記事</option>
+                <option value="固定ページ">固定ページ</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterCategory">カテゴリ</label>
+              <select id="filterCategory">
+                <option value="all">すべて</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">公開状態</label>
+              <select id="filterStatus">
+                <option value="all">すべて</option>
+                <option value="公開済み">公開済み</option>
+                <option value="レビュー待ち">レビュー待ち</option>
+                <option value="下書き">下書き</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-footer">
+            <div class="status-chips" id="statusChips" aria-label="公開状態クイック絞り込み"></div>
+            <button type="button" class="btn btn-sm" id="clearFilterBtn">条件をクリア</button>
+          </div>
+        </div>
+
+        <div class="list-summary-row">
+          <span class="list-count-text" id="listCountText">表示中：0件</span>
+          <div class="btn-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="exportPublishedHtmlBtn">
+              📦 公開済みをまとめてHTML出力
+            </button>
+          </div>
+        </div>
+
+        <div class="record-list" id="contentListContainer"></div>
+      </section>
+
+      <!-- Tab 2: Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="formHeading">新規記事・固定ページ作成</h2>
+              <p class="card-subtitle">
+                本文は「##
+                小見出し」または「見出し｜本文」形式で記述すると、見出し付きセクションとしてHTML化されます。
+              </p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="formPreviewBtn">
+                👁 入力内容でプレビュー
+              </button>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="contentEditBanner">
+            <span id="contentEditBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancelContentEditBtn">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="contentForm" novalidate>
+            <input type="hidden" id="contentIdInput" />
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="contentTitleInput">
+                  記事・ページタイトル<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="contentTitleInput"
+                  placeholder="例：【導入事例】株式会社東都精密製作所様：在庫棚卸し工数を月40時間削減"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="contentSlugInput">
+                  スラッグ（出力ファイル名）<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="contentSlugInput"
+                  placeholder="例：case-toto-seimitsu / about"
+                  required
+                />
+                <span class="field-help"
+                  >半角英数字・ハイフン推奨。「スラッグ.html」で出力されます。</span
+                >
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="contentKindInput">
+                  コンテンツ種別<span class="req">*</span>
+                </label>
+                <select id="contentKindInput" required>
+                  <option value="投稿記事">投稿記事（ブログ）</option>
+                  <option value="固定ページ">固定ページ</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="contentCategoryInput">
+                  カテゴリ<span class="req">*</span>
+                </label>
+                <select id="contentCategoryInput" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="contentStatusInput">
+                  公開状態<span class="req">*</span>
+                </label>
+                <select id="contentStatusInput" required>
+                  <option value="公開済み">公開済み</option>
+                  <option value="レビュー待ち">レビュー待ち</option>
+                  <option value="下書き">下書き</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="contentDateInput">公開日</label>
+                <input type="date" id="contentDateInput" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="contentAuthorInput">著者・担当部署</label>
+                <input type="text" id="contentAuthorInput" placeholder="例：広報・DX推進室 高橋" />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="contentTagsInput">タグ（カンマ区切り）</label>
+                <input
+                  type="text"
+                  id="contentTagsInput"
+                  placeholder="例：導入事例, 製造業, 在庫管理, 業務効率化"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="contentExcerptInput">
+                  SEOメタ説明文・リード文
+                </label>
+                <textarea
+                  id="contentExcerptInput"
+                  rows="2"
+                  placeholder="記事一覧の抜粋およびHTMLのmeta descriptionとして出力されます。"
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="contentBodyInput">
+                  本文（改行区切り／「見出し｜本文」または「## 見出し」対応）
+                </label>
+                <textarea
+                  id="contentBodyInput"
+                  rows="8"
+                  placeholder="導入前の課題｜手書きの棚卸し表を月末にExcelへ転記する作業が月40時間かかっていました。&#10;導入後の成果｜バーコード読取と自動集計により、作業時間を75%削減できました。"
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="contentCtaTextInput">記事末尾CTAボタン文言</label>
+                <input
+                  type="text"
+                  id="contentCtaTextInput"
+                  placeholder="例：導入事例集のPDFを無料ダウンロード"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="contentCtaUrlInput">CTAリンク先URL</label>
+                <input
+                  type="text"
+                  id="contentCtaUrlInput"
+                  placeholder="例：/contact.html または https://example.com/contact"
+                />
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="contentSubmitBtn">
+                記事・ページを保存する
+              </button>
+              <button type="button" class="btn" id="contentResetBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">サイト基本設定</h2>
+              <p class="card-subtitle">
+                出力するすべての記事・固定ページのヘッダー・フッターに共通反映されます。
+              </p>
+            </div>
+          </div>
+          <form id="siteSettingsForm" class="site-settings-grid">
+            <div class="field-group">
+              <label class="field-label" for="siteNameInput">サイト名・メディア名</label>
+              <input type="text" id="siteNameInput" required />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="siteTaglineInput">キャッチフレーズ</label>
+              <input type="text" id="siteTaglineInput" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="siteCopyrightInput">フッターコピーライト</label>
+              <input type="text" id="siteCopyrightInput" />
+            </div>
+            <div class="field-group site-settings-submit">
+              <button type="submit" class="btn btn-primary">サイト基本設定を保存</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">カテゴリマスタ管理</h2>
+                <p class="card-subtitle">
+                  記事・固定ページの分類カテゴリを追加・編集・削除できます。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="categoryListContainer"></div>
+
+            <div class="edit-banner hidden" id="categoryEditBanner">
+              <span id="categoryEditBannerText">カテゴリ編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelCategoryEditBtn">
+                キャンセル
+              </button>
+            </div>
+
+            <form id="categoryForm" class="master-form" novalidate>
+              <input type="hidden" id="categoryIdInput" />
+              <div class="field-group">
+                <label class="field-label" for="categoryNameInput">
+                  カテゴリ名<span class="req">*</span>
+                </label>
+                <input type="text" id="categoryNameInput" placeholder="例：導入事例" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="categorySlugInput">
+                  カテゴリスラッグ<span class="req">*</span>
+                </label>
+                <input type="text" id="categorySlugInput" placeholder="例：case-study" required />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="categorySubmitBtn">
+                  ＋ カテゴリを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">表示テーマプリセット管理</h2>
+                <p class="card-subtitle">
+                  静的HTML出力時のアクセントカラーとフォント書体を管理します。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="themeListContainer"></div>
+
+            <div class="edit-banner hidden" id="themeEditBanner">
+              <span id="themeEditBannerText">テーマ編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelThemeEditBtn">キャンセル</button>
+            </div>
+
+            <form id="themeForm" class="master-form" novalidate>
+              <input type="hidden" id="themeIdInput" />
+              <div class="field-group">
+                <label class="field-label" for="themeNameInput">
+                  テーマ名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="themeNameInput"
+                  placeholder="例：クリーンメディア"
+                  required
+                />
+              </div>
+              <div class="theme-color-row">
+                <div class="field-group">
+                  <label class="field-label" for="themeColorPicker">メイン色</label>
+                  <input type="color" id="themeColorPicker" value="#0f766e" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="themeColorHex">
+                    メイン色HEX<span class="req">*</span>
+                  </label>
+                  <input type="text" id="themeColorHex" value="#0f766e" maxlength="7" required />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="themeFontInput">
+                  フォント種別<span class="req">*</span>
+                </label>
+                <select id="themeFontInput" required>
+                  <option value="ゴシック体（読みやすい）">ゴシック体（読みやすい）</option>
+                  <option value="明朝体（記事・コラム向け）">明朝体（記事・コラム向け）</option>
+                  <option value="システム標準">システム標準</option>
+                </select>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="themeSubmitBtn">
+                  ＋ テーマを追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>📁 フォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge等の対応ブラウザでは、PC上の指定フォルダへ
+              <code>wordpresscom-daitai-data.json</code>
+              を自動保存し、さらに全公開ページのHTMLファイルをそのままフォルダへ書き出せます。
+            </p>
+            <div class="storage-detail" id="dataStorageDetail"></div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="connectFolderBtn">
+                保存先フォルダを選択
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm hidden"
+                id="writeHtmlToFolderBtn"
+              >
+                フォルダへ全HTMLを書き出し
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="disconnectFolderBtn">
+                フォルダ接続を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>📊 CSVエクスポート（UTF-8 BOM付き）</h3>
+            <p>
+              全記事・固定ページの一覧をExcelで文字化けせず開けるUTF-8
+              BOM付きCSVとして書き出します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">
+                記事・ページ一覧をCSV出力
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>🔄 JSONバックアップ＆復元</h3>
+            <p>
+              記事・固定ページ・サイト設定・カテゴリ・テーマをまるごと1つのJSONファイルへ保存・復元できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="exportJsonBtn">
+                JSONバックアップ保存
+              </button>
+              <label class="btn btn-sm file-btn-label" for="importJsonInput"> JSONから復元 </label>
+              <input
+                type="file"
+                id="importJsonInput"
+                accept=".json,application/json"
+                class="hidden"
+              />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>⚠️ サンプル再投入・全データ初期化</h3>
+            <p>
+              体験用サンプルデータ（日本企業の記事・固定ページ6件・カテゴリ5件・テーマ3件）へ戻すか、全データを0件に初期化します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="resetAllDataBtn">
+                全データを0件に初期化
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Live Preview Modal -->
+    <div
+      class="modal-backdrop hidden"
+      id="previewModal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="previewModalTitle"
+    >
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <h2 class="modal-title" id="previewModalTitle">静的HTMLライブプレビュー</h2>
+            <span class="modal-meta" id="previewModalMeta"></span>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm active-view-btn" id="previewDesktopBtn">
+              PC幅
+            </button>
+            <button type="button" class="btn btn-sm" id="previewMobileBtn">スマホ幅</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="previewCopyHtmlBtn">
+              HTMLコピー
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="previewDownloadHtmlBtn">
+              HTML書き出し
+            </button>
+            <button type="button" class="btn btn-sm" id="closePreviewModalBtn" aria-label="閉じる">
+              ✕ 閉じる
+            </button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div class="preview-frame-shell" id="previewFrameShell">
+            <iframe
+              id="previewIframe"
+              title="生成HTMLプレビュー"
+              sandbox="allow-same-origin"
+            ></iframe>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/wordpresscom-ai-jisaku-daitai">← WordPress.com代替の解説記事へ戻る</a>
+          <a href="/app-kaihatsu">自作アプリ開発・代替ガイド</a>
+          <a href="/ai-monetize-lab">AIマネタイズLab</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本ツールはブラウザ内完結で動作する無料体験版です。入力データ・生成HTMLは外部サーバーへ送信されません。実際のWebサイト公開には、書き出した静的HTMLを
+          Cloudflare Pages / Netlify /
+          自社サーバー等へアップロードしてください。本ツールの利用により生じた損害について一切の責任を負いかねます（自己責任・個別サポート対象外）。
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

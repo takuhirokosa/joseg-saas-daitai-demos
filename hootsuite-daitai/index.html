@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>複数SNS投稿予約カレンダー＆ハッシュタグ管理ボード｜Hootsuite代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Hootsuite代替として複数SNSの投稿予約カレンダー・承認ステータス管理・チャネル別文字数チェック・ハッシュタググループ管理をブラウザ内完結で試せる無料体験版アプリ。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Hootsuite代替・無料体験版</span>
+          <h1 class="brand-title">複数SNS投稿予約カレンダー＆ハッシュタグ管理ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewPostBtn">
+            ＋ 新規投稿を予約作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          ブラウザ内保存（localStorage）で稼働中
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="barConnectFolderBtn">
+            保存フォルダを選ぶ
+          </button>
+          <button type="button" class="btn btn-sm btn-warning hidden" id="barReconnectFolderBtn">
+            フォルダを再接続
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="barDisconnectFolderBtn">
+            連携を解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力した投稿案・アカウント情報・ハッシュタグは<strong>外部サーバーへ一切送信されません</strong>。X・Instagram・Threads・LinkedIn・Facebook
+        等への<strong>実際の自動投稿には各社公式APIまたはGAS連携が必要</strong>です。本体験版では複数SNSの投稿予約カレンダー整理・承認フロー管理・文字数チェック・本文＋タグ一括コピーをお試しいただけます。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="メイン機能タブ">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+        >
+          1. 投稿予約カレンダー・一覧
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="form">
+          2. 投稿作成・編集
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="master">
+          3. SNSアカウント・ハッシュタグ管理
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="data">
+          4. 保存・バックアップ
+        </button>
+      </nav>
+
+      <!-- Tab 1: Calendar & List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="投稿運用サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総投稿ストック</div>
+            <div class="kpi-value" id="kpiTotalPosts">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">予約済</div>
+            <div class="kpi-value is-primary" id="kpiScheduledPosts">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">承認待ち</div>
+            <div class="kpi-value is-warning" id="kpiPendingPosts">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">運用アカウント数</div>
+            <div class="kpi-value is-accent" id="kpiAccountCount">0 件</div>
+            <div class="kpi-note" id="kpiPublishedNote">投稿済 0 件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">投稿スケジュール検索・表示切替</h2>
+              <p class="card-subtitle">
+                カレンダー表示と一覧カード表示を切り替えながら、複数SNSの予約状況と承認ステータスを一覧管理できます。
+              </p>
+            </div>
+            <div class="btn-row">
+              <div class="view-switch" role="group" aria-label="表示モード切替">
+                <button
+                  type="button"
+                  class="view-btn active"
+                  id="viewModeCalendarBtn"
+                  data-view="calendar"
+                >
+                  カレンダー表示
+                </button>
+                <button type="button" class="view-btn" id="viewModeListBtn" data-view="list">
+                  一覧カード表示
+                </button>
+              </div>
+              <button type="button" class="btn btn-sm" id="resetFiltersBtn">条件リセット</button>
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filterSearch">キーワード検索</label>
+              <input
+                type="text"
+                id="filterSearch"
+                placeholder="タイトル・本文・ハッシュタグ・担当者で検索"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterAccount">SNSアカウント</label>
+              <select id="filterAccount">
+                <option value="all">すべてのアカウント</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">承認・予約ステータス</label>
+              <select id="filterStatus">
+                <option value="all">すべて</option>
+                <option value="下書き">下書き</option>
+                <option value="承認待ち">承認待ち</option>
+                <option value="予約済">予約済</option>
+                <option value="投稿済">投稿済</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterSort">並び順</label>
+              <select id="filterSort">
+                <option value="schedule_asc">予約日時（近い順）</option>
+                <option value="schedule_desc">予約日時（遠い順）</option>
+                <option value="updated_desc">更新日（新しい順）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="statusChips" aria-label="ステータス絞り込み"></div>
+        </div>
+
+        <!-- Calendar View -->
+        <div class="card" id="calendarViewWrap">
+          <div class="calendar-toolbar">
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="calPrevMonthBtn">← 前月</button>
+              <button type="button" class="btn btn-sm" id="calTodayBtn">今月</button>
+              <button type="button" class="btn btn-sm" id="calNextMonthBtn">翌月 →</button>
+            </div>
+            <h3 class="calendar-month-title" id="calendarMonthTitle">2026年4月</h3>
+            <span class="calendar-hint">予定クリックで編集へ移動</span>
+          </div>
+          <div class="calendar-grid-desktop" id="calendarDesktopGrid"></div>
+          <div class="calendar-agenda-mobile" id="calendarMobileAgenda"></div>
+        </div>
+
+        <!-- List View -->
+        <div class="record-list hidden" id="postList"></div>
+      </section>
+
+      <!-- Tab 2: Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="postFormHeading">新規SNS投稿を予約作成</h2>
+              <p class="card-subtitle">
+                アカウントごとの文字数上限と推奨ハッシュタグ数をリアルタイムチェックしながら、複数SNS向けの予約投稿を作成できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="postEditBanner">
+            <span id="postEditBannerText">投稿を編集中です</span>
+            <button type="button" class="btn btn-sm" id="cancelPostEditBtn">
+              編集をやめて新規作成へ
+            </button>
+          </div>
+
+          <form id="postForm" novalidate>
+            <input type="hidden" id="postId" />
+
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="postTitle">
+                  投稿タイトル / キャンペーン名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="postTitle"
+                  required
+                  placeholder="例：【春限定】桜焙煎ブレンド発売のお知らせ（X公式）"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="postAccount">
+                  対象SNSアカウント<span class="req">*</span>
+                </label>
+                <select id="postAccount" required></select>
+                <span class="field-hint" id="postAccountHint"></span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="postStatus">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="postStatus" required>
+                  <option value="下書き">下書き</option>
+                  <option value="承認待ち">承認待ち</option>
+                  <option value="予約済">予約済</option>
+                  <option value="投稿済">投稿済</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="postDate">
+                  投稿予定日<span class="req">*</span>
+                </label>
+                <input type="date" id="postDate" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="postTime">
+                  投稿時刻<span class="req">*</span>
+                </label>
+                <input type="time" id="postTime" required />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="postOwner">担当者・承認メモ（任意）</label>
+                <input
+                  type="text"
+                  id="postOwner"
+                  placeholder="例：広報・佐藤（店舗責任者の確認済み）"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label label-between" for="postBody">
+                  <span>本文<span class="req">*</span></span>
+                  <span class="char-counter" id="postCharCounter">0 / 140 文字</span>
+                </label>
+                <textarea
+                  id="postBody"
+                  rows="6"
+                  required
+                  placeholder="SNSに投稿する本文を入力してください..."
+                ></textarea>
+                <span class="field-hint" id="postBodyHint">
+                  本文とハッシュタグを合わせた総文字数も自動計算します。
+                </span>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label label-between" for="postHashtags">
+                  <span>ハッシュタグ</span>
+                  <span class="field-hint" id="postTotalCounter"
+                    >タグ数：0個 ／ 総文字数：0 文字</span
+                  >
+                </label>
+                <input
+                  type="text"
+                  id="postHashtags"
+                  placeholder="例：#スペシャルティコーヒー #自家焙煎 #名古屋カフェ"
+                />
+                <div class="hashtag-helper-row">
+                  <select id="postHashtagPreset" aria-label="ハッシュタググループを選択">
+                    <option value="">ハッシュタググループから挿入...</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="insertHashtagGroupBtn">
+                    タグを追加挿入
+                  </button>
+                  <button type="button" class="btn btn-sm" id="dedupeHashtagsBtn">
+                    重複タグを整理
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="postSubmitBtn">
+                投稿を保存する
+              </button>
+              <button type="button" class="btn" id="postResetBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <!-- SNS Account Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">SNSアカウント管理</h2>
+                <p class="card-subtitle">
+                  運用する複数SNSのアカウントID・文字数上限・推奨ハッシュタグ数を登録します。
+                </p>
+              </div>
+            </div>
+
+            <div id="accountList" class="master-list"></div>
+
+            <div class="edit-banner hidden" id="accountEditBanner">
+              <span id="accountEditBannerText">アカウント編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelAccountEditBtn">キャンセル</button>
+            </div>
+
+            <form id="accountForm" class="master-form" novalidate>
+              <input type="hidden" id="accountId" />
+              <div class="master-form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="accountPlatform">
+                    SNS媒体名<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="accountPlatform"
+                    list="platformSuggestions"
+                    required
+                    placeholder="例：X / Instagram / Threads"
+                  />
+                  <datalist id="platformSuggestions">
+                    <option value="X"></option>
+                    <option value="Instagram"></option>
+                    <option value="Threads"></option>
+                    <option value="LinkedIn"></option>
+                    <option value="Facebook"></option>
+                    <option value="YouTubeコミュニティ"></option>
+                  </datalist>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="accountHandle">
+                    アカウントID / 名称<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="accountHandle"
+                    required
+                    placeholder="例：@sakura_roastery"
+                  />
+                </div>
+              </div>
+
+              <div class="master-form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="accountCharLimit">
+                    文字数上限<span class="req">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    id="accountCharLimit"
+                    min="1"
+                    max="100000"
+                    value="140"
+                    required
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="accountMaxTags">
+                    推奨ハッシュタグ数上限<span class="req">*</span>
+                  </label>
+                  <input type="number" id="accountMaxTags" min="0" max="50" value="3" required />
+                </div>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="accountSubmitBtn">
+                  アカウントを追加
+                </button>
+                <button type="button" class="btn btn-sm" id="accountResetBtn">クリア</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Hashtag Group Master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">ハッシュタググループ管理</h2>
+                <p class="card-subtitle">
+                  キャンペーンや媒体ごとの定番ハッシュタグをグループ登録し、投稿作成画面へワンクリック挿入・一括コピーできます。
+                </p>
+              </div>
+            </div>
+
+            <div id="hashtagList" class="master-list"></div>
+
+            <div class="edit-banner hidden" id="hashtagEditBanner">
+              <span id="hashtagEditBannerText">グループ編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelHashtagEditBtn">キャンセル</button>
+            </div>
+
+            <form id="hashtagForm" class="master-form" novalidate>
+              <input type="hidden" id="hashtagId" />
+              <div class="master-form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="hashtagName">
+                    グループ名<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="hashtagName"
+                    required
+                    placeholder="例：新商品・季節限定プロモーション"
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="hashtagCategory">用途・対象媒体</label>
+                  <input type="text" id="hashtagCategory" placeholder="例：Instagram / X 共通" />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="hashtagTags">
+                  ハッシュタグ一覧<span class="req">*</span>
+                </label>
+                <textarea
+                  id="hashtagTags"
+                  rows="3"
+                  required
+                  placeholder="例：#さくら珈琲 #自家焙煎コーヒー #季節限定ブレンド #名古屋カフェ"
+                ></textarea>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="hashtagSubmitBtn">
+                  グループを追加
+                </button>
+                <button type="button" class="btn btn-sm" id="hashtagResetBtn">クリア</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                すべてのデータはブラウザ内（localStorage）または選択したPCフォルダへ自動保存されます。サーバーへの送信は行いません。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. PCフォルダ自動保存（File System Access API）</h3>
+              <p id="dataFolderDetail">
+                Chrome / Edge 等の対応ブラウザでは、PC内の任意フォルダを選ぶと
+                <code>hootsuite-daitai-data.json</code>
+                へ変更のたびに自動保存できます。非対応ブラウザでは自動的にブラウザ内保存（localStorage）へフォールバックします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="dataConnectFolderBtn">
+                  保存フォルダを選ぶ
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-warning btn-sm hidden"
+                  id="dataReconnectFolderBtn"
+                >
+                  フォルダを再接続
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm hidden"
+                  id="dataSaveFolderNowBtn"
+                >
+                  今すぐフォルダへ保存
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="dataDisconnectFolderBtn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. 投稿カレンダー一覧のCSV出力（UTF-8 BOM付）</h3>
+              <p>
+                登録中の全投稿スケジュール（媒体・アカウント・予約日時・承認ステータス・本文・ハッシュタグ）をExcel対応のUTF-8（BOM付き）CSVで出力します。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSONバックアップ保存・復元</h3>
+              <p>
+                投稿予約・SNSアカウント・ハッシュタググループをまとめてJSON形式で保存・復元できます。チーム共有やPC移行にご活用ください。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportJsonBtn">
+                  JSONを保存
+                </button>
+                <label class="btn btn-sm" for="importJsonInput">JSONから復元</label>
+                <input
+                  type="file"
+                  id="importJsonInput"
+                  accept=".json,application/json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>4. サンプルデータの復元・全データ初期化</h3>
+              <p>
+                体験用の日本企業サンプル（投稿6件・SNSアカウント5件・ハッシュタググループ4件）を復元するか、全データを0件に初期化します。実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                  サンプルデータを復元
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="resetAllDataBtn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/hootsuite-ai-jisaku-daitai">Hootsuite代替・AI自作の解説記事に戻る</a>
+          <a href="/app-kaihatsu">業務アプリ開発・相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズ研究室</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本ツールはブラウザ内完結で動作し、入力データの外部送信は一切行いません。各SNSへの自動投稿を行うには各社公式APIまたはGAS連携の実装が別途必要です。ご利用に伴う結果や損害はすべて自己責任とし、本無料体験版に関する個別サポートは対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

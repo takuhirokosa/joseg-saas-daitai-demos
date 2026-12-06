@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      Instagram・SNSビジュアル投稿予約カレンダー＆キャプション管理ボード｜Later代替・無料体験版
+    </title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Later代替・無料体験版</span>
+          <h1 class="brand-title">
+            Instagram・SNSビジュアル投稿予約カレンダー＆キャプション管理ボード
+          </h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-post-btn">
+            ＋ 新規投稿を作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="region" aria-label="保存先ステータス">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="bar-connect-folder-btn">
+            PCフォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-warning btn-sm hidden" id="bar-reconnect-folder-btn">
+            フォルダへ再接続
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力した投稿企画・キャプション・アカウント設定は外部サーバーへ一切送信されません（ブラウザ内保存／任意でPCフォルダ自動保存）。なお、Instagram・TikTok・Threads等への<strong
+          >自動投稿を実行するには、Meta公式Graph API連携またはGAS（Google Apps
+          Script）連携が別途必要</strong
+        >です。本体験版では3列フィードプレビューでの並び確認、投稿予定管理、キャプション＆ハッシュタグの1クリックコピーまでを無料でお試しいただけます。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="calendar">
+          ビジュアルカレンダー・グリッド
+        </button>
+        <button type="button" class="tab-btn" data-tab="form">投稿・キャプション作成</button>
+        <button type="button" class="tab-btn" data-tab="master">
+          アカウント・ハッシュタグ設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data">データ管理・CSV出力</button>
+      </nav>
+
+      <!-- Tab 1: Visual Calendar & Grid -->
+      <section class="tab-panel" id="panel-calendar" data-panel="calendar">
+        <div class="kpi-grid" aria-label="投稿サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総投稿ストック</div>
+            <div class="kpi-value" id="kpi-total">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">予約確定</div>
+            <div class="kpi-value is-primary" id="kpi-scheduled">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">下書き・素材待ち</div>
+            <div class="kpi-value is-warning" id="kpi-draft">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Link in Bio連携</div>
+            <div class="kpi-value is-accent" id="kpi-linkbio">0 件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">投稿検索・絞り込み・表示切替</h2>
+              <p class="card-subtitle">
+                3列グリッド表示でInstagramプロフィールの見え方を確認しながら、並び順やステータスを整理できます。
+              </p>
+            </div>
+            <div class="btn-row">
+              <div class="view-toggle" role="group" aria-label="表示モード切替">
+                <button
+                  type="button"
+                  class="view-toggle-btn active"
+                  id="view-grid-btn"
+                  data-view="grid"
+                >
+                  3列グリッド
+                </button>
+                <button type="button" class="view-toggle-btn" id="view-list-btn" data-view="list">
+                  カレンダー一覧
+                </button>
+              </div>
+              <button type="button" class="btn btn-sm" id="filter-reset-btn">絞り込み解除</button>
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-search">キーワード検索</label>
+              <input
+                type="search"
+                id="filter-search"
+                placeholder="企画名・キャプション・タグ・素材メモ..."
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-channel">対象アカウント</label>
+              <select id="filter-channel">
+                <option value="all">すべてのアカウント</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-format">投稿形式</label>
+              <select id="filter-format">
+                <option value="all">すべての形式</option>
+                <option value="フィード">フィード</option>
+                <option value="カルーセル">カルーセル</option>
+                <option value="リール">リール</option>
+                <option value="ストーリーズ">ストーリーズ</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-sort">並び順</label>
+              <select id="filter-sort">
+                <option value="schedule_asc">投稿予定日時（近い順）</option>
+                <option value="schedule_desc">投稿予定日時（新しい順）</option>
+                <option value="grid_order">グリッド並び順（手動順）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="status-chips" aria-label="ステータス絞り込み"></div>
+        </div>
+
+        <div id="post-view-container"></div>
+      </section>
+
+      <!-- Tab 2: Post & Caption Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="post-form-heading">新規ビジュアル投稿を作成</h2>
+              <p class="card-subtitle">
+                キャプション文字数（冒頭125文字の「続きを読む」目安含む）とハッシュタグ数をリアルタイムでチェックします。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="post-edit-banner">
+            <span id="post-edit-banner-text">投稿を編集中です</span>
+            <button type="button" class="btn btn-sm" id="post-cancel-edit-btn">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="post-form" novalidate>
+            <input type="hidden" id="post-id" />
+
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="post-title">
+                  <span>企画タイトル / 管理メモ<span class="req">*</span></span>
+                </label>
+                <input
+                  type="text"
+                  id="post-title"
+                  placeholder="例：初夏限定アイスブレンド発売（カルーセル5枚）"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="post-channel">
+                  <span>対象アカウント<span class="req">*</span></span>
+                </label>
+                <select id="post-channel" required></select>
+                <span class="field-hint" id="post-channel-hint"></span>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="post-format">
+                  <span>投稿形式<span class="req">*</span></span>
+                </label>
+                <select id="post-format" required>
+                  <option value="フィード">フィード（静止画）</option>
+                  <option value="カルーセル">カルーセル（複数枚）</option>
+                  <option value="リール">リール（縦型動画）</option>
+                  <option value="ストーリーズ">ストーリーズ</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="post-status">
+                  <span>ステータス<span class="req">*</span></span>
+                </label>
+                <select id="post-status" required>
+                  <option value="素材待ち">素材待ち</option>
+                  <option value="下書き">下書き</option>
+                  <option value="予約確定">予約確定</option>
+                  <option value="投稿済">投稿済</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="post-theme">
+                  <span>ビジュアル背景トーン（グリッド確認用）</span>
+                </label>
+                <select id="post-theme">
+                  <option value="warm">ウォームベージュ（カフェ・自然光）</option>
+                  <option value="botanical">ボタニカルグリーン（ナチュラル・植物）</option>
+                  <option value="rose">ダスティローズ（ギフト・季節訴求）</option>
+                  <option value="ocean">クリアブルー（爽やか・夏企画）</option>
+                  <option value="mono">モノトーン（洗練・プロダクト）</option>
+                  <option value="amber">アンバーゴールド（焙煎・温かみ）</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="post-date">
+                  <span>投稿予定日<span class="req">*</span></span>
+                </label>
+                <input type="date" id="post-date" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="post-time">
+                  <span>投稿時刻<span class="req">*</span></span>
+                </label>
+                <input type="time" id="post-time" required />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="post-visual-memo">
+                  <span
+                    >ビジュアル素材メモ（構図・表紙コピー・枚数）<span class="req">*</span></span
+                  >
+                </label>
+                <input
+                  type="text"
+                  id="post-visual-memo"
+                  placeholder="例：1枚目＝木製テーブル俯瞰ショット＋白帯見出し／2〜5枚目＝淹れ方3ステップ解説"
+                  required
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="post-caption">
+                  <span>キャプション本文<span class="req">*</span></span>
+                  <span class="char-counter" id="post-char-counter">0 / 2200 文字</span>
+                </label>
+                <textarea
+                  id="post-caption"
+                  rows="6"
+                  placeholder="冒頭125文字に結論やフックを入れると、フィード上で「続きを読む」を押されやすくなります..."
+                  required
+                ></textarea>
+                <span class="field-hint" id="post-caption-hint">
+                  冒頭125文字以内の訴求チェックと、総文字数（キャプション＋ハッシュタグ）を自動計算します。
+                </span>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="post-hashtags">
+                  <span>ハッシュタグ</span>
+                  <span class="field-hint" id="post-tag-counter">タグ：0 個 ／ 合計：0 文字</span>
+                </label>
+                <input
+                  type="text"
+                  id="post-hashtags"
+                  placeholder="例：#スペシャルティコーヒー #おうちカフェ #名古屋カフェ"
+                />
+                <div class="hashtag-helper-row">
+                  <select id="post-hashtag-preset" aria-label="定番ハッシュタグセットを選択">
+                    <option value="">定番ハッシュタグセットから挿入...</option>
+                  </select>
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm"
+                    id="insert-hashtag-set-btn"
+                  >
+                    タグを追加挿入
+                  </button>
+                </div>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="post-link-url">
+                  <span>Link in Bio 遷移先URL・導線メモ（任意）</span>
+                </label>
+                <input
+                  type="url"
+                  id="post-link-url"
+                  placeholder="例：https://example.jp/shop/summer-drip-box"
+                />
+              </div>
+            </div>
+
+            <div class="btn-row" style="margin-top: 16px">
+              <button type="submit" class="btn btn-primary" id="post-submit-btn">投稿を保存</button>
+              <button type="button" class="btn" id="post-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Accounts & Hashtags Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">運用アカウント設定</h2>
+                <p class="card-subtitle">
+                  Instagram・TikTok・Threads・Pinterest等の運用アカウントと文字数上限を管理します。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="channel-master-list"></div>
+
+            <form class="master-form" id="channel-form" novalidate>
+              <input type="hidden" id="channel-id" />
+              <div class="edit-banner hidden" id="channel-edit-banner">
+                <span id="channel-edit-banner-text">アカウントを編集中</span>
+                <button type="button" class="btn btn-sm" id="channel-cancel-edit-btn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label class="field-label" for="channel-name">
+                    <span>媒体名<span class="req">*</span></span>
+                  </label>
+                  <input
+                    type="text"
+                    id="channel-name"
+                    list="channel-name-presets"
+                    placeholder="例：Instagram / TikTok"
+                    required
+                  />
+                  <datalist id="channel-name-presets">
+                    <option value="Instagram"></option>
+                    <option value="TikTok"></option>
+                    <option value="Threads"></option>
+                    <option value="Pinterest"></option>
+                    <option value="X"></option>
+                  </datalist>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="channel-limit">
+                    <span>文字数上限<span class="req">*</span></span>
+                  </label>
+                  <input
+                    type="number"
+                    id="channel-limit"
+                    min="1"
+                    max="10000"
+                    step="1"
+                    placeholder="2200"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="channel-account-id">
+                  <span>アカウントID / ブランド名<span class="req">*</span></span>
+                </label>
+                <input
+                  type="text"
+                  id="channel-account-id"
+                  placeholder="例：@hanabira_coffee.jp"
+                  required
+                />
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="channel-submit-btn">
+                  アカウントを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">定番ハッシュタグセット</h2>
+                <p class="card-subtitle">
+                  投稿作成フォームからワンクリック挿入できるブランド定番タグ群を登録します。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="hashtag-master-list"></div>
+
+            <form class="master-form" id="hashtag-form" novalidate>
+              <input type="hidden" id="hashtag-id" />
+              <div class="edit-banner hidden" id="hashtag-edit-banner">
+                <span id="hashtag-edit-banner-text">ハッシュタグセットを編集中</span>
+                <button type="button" class="btn btn-sm" id="hashtag-cancel-edit-btn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="hashtag-name">
+                  <span>セット名<span class="req">*</span></span>
+                </label>
+                <input
+                  type="text"
+                  id="hashtag-name"
+                  placeholder="例：季節限定ギフト訴求用"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="hashtag-tags">
+                  <span>タグ一覧<span class="req">*</span></span>
+                </label>
+                <textarea
+                  id="hashtag-tags"
+                  rows="3"
+                  placeholder="例：#おうちカフェ #自家焙煎珈琲 #名古屋カフェ #コーヒーギフト"
+                  required
+                ></textarea>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="hashtag-submit-btn">
+                  ハッシュタグセットを追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data Management -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                すべてブラウザ内で処理されます。PCフォルダ自動保存やCSV/JSON書き出しで安全に手元管理できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>PCフォルダ自動保存（File System Access API）</h3>
+              <p id="fs-detail-text">
+                PC版Chrome / Edge等では、手元のフォルダを選ぶと編集のたびに
+                <code>later-daitai-data.json</code>
+                へ自動保存されます。非対応ブラウザではブラウザ内（localStorage）に自動保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="data-connect-folder-btn">
+                  保存先フォルダを選択
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-warning btn-sm hidden"
+                  id="data-reconnect-folder-btn"
+                >
+                  フォルダへ再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="data-disconnect-folder-btn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSVエクスポート（UTF-8 BOM付き）</h3>
+              <p>
+                現在のビジュアル投稿ストックをExcelで文字化けしないUTF-8
+                BOM付きCSVとしてダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-csv-btn">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ / 復元</h3>
+              <p>
+                投稿ストック・アカウント設定・定番ハッシュタグセットをまとめてJSON形式で保存・復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="export-json-btn">
+                  JSONをバックアップ
+                </button>
+                <label class="btn btn-sm" for="import-json-input">JSONから復元</label>
+                <input
+                  type="file"
+                  id="import-json-input"
+                  class="file-input-hidden"
+                  accept="application/json,.json"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプル再投入・全データ初期化</h3>
+              <p>
+                動作確認用に日本企業のサンプルデータ（6投稿・4アカウント・3タグセット）を戻すか、全データを0件にリセットできます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseed-sample-btn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="reset-all-btn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/later-ai-jisaku-daitai">Later代替・AI自作の解説記事へ戻る</a>
+          <a href="/app-kaihatsu">アプリ開発・自作ツール記事一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ トップ</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本アプリはブラウザ内完結の無料体験版です。入力データはお客様のブラウザまたは選択したPCフォルダのみに保存され、外部サーバーへ送信されません。<br />
+          ※Instagram / TikTok / Threads
+          等への自動投稿を行うには、各サービスの公式APIまたはGAS（Google Apps
+          Script）連携の実装が別途必要です。<br />
+          ※本ツールの利用・データ管理は自己責任でお願いいたします。重要なデータは定期的にJSONまたはCSV形式でバックアップしてください。なお、本体験版およびカスタマイズに関する個別サポートは対象外です。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

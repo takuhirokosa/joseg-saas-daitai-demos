@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>教室・ジム会員・回数券・レッスン予約管理ボード｜hacomono代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ブラウザ内完結で動くhacomono代替の教室・ジム会員・回数券・レッスン予約管理ボード無料体験版。PCフォルダ自動保存、CSV出力、JSONバックアップ対応。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">hacomono代替・無料体験版</span>
+          <h1 class="brand-title">教室・ジム会員・回数券・レッスン予約管理ボード</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-new">
+            ＋ レッスン予約を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先: ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="btn-bar-connect">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="btn-bar-reconnect">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-bar-data">データ管理</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データの<strong>外部送信は一切ありません</strong>。
+        会員マイページからの自動決済・スマートロック連携にはクラウド連携が必要ですが、ジム・ピラティス・各種スクールの「レッスン予約」「チェックイン消化」「回数券の残数・有効期限管理」を1画面でテストできます。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. 会員・レッスン予約一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. レッスン予約・会員登録
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. プログラム・回数券設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ保存・バックアップ
+        </button>
+      </nav>
+
+      <!-- Tab 1: Member & Lesson List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="レッスン・回数券集計">
+          <div class="kpi-card">
+            <div class="kpi-label">登録レッスン予約</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">出席予定（予約中）</div>
+            <div class="kpi-value is-primary" id="kpi-booked">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">残回数1回以下（更新対象）</div>
+            <div class="kpi-value is-danger" id="kpi-low">0名</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">チェックイン済</div>
+            <div class="kpi-value is-success" id="kpi-checkedin">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">会員レッスン予約＆回数券消化ボード</h2>
+              <p class="card-subtitle">
+                「チェックイン（残-1）」ボタンで出席記録と回数券の消化をワンクリックで反映できます
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-reset-filters">条件をクリア</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-keyword">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-keyword"
+                placeholder="会員名・会員番号・プログラム・講師・指導メモで検索"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-program">プログラム・クラス</label>
+              <select id="filter-program"></select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="all">すべてのステータス</option>
+                <option value="booked">予約中</option>
+                <option value="checkedin">チェックイン済</option>
+                <option value="waitlist">キャンセル待ち</option>
+                <option value="cancelled">キャンセル</option>
+              </select>
+            </div>
+          </div>
+
+          <div
+            class="status-chips"
+            id="plan-chips"
+            aria-label="プラン・回数券クイック絞り込み"
+          ></div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="list-count-text">0件を表示中</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-list-new">
+            ＋ レッスン予約を登録
+          </button>
+        </div>
+
+        <div class="record-list" id="lesson-list"></div>
+      </section>
+
+      <!-- Tab 2: Lesson & Member Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">レッスン予約・会員回数券の登録</h2>
+              <p class="card-subtitle">
+                スタジオ予約枠・会員番号・利用プラン・残回数・有効期限をまとめて管理できます
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="form-edit-banner">
+            <span id="form-edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="btn-cancel-edit">
+              編集をキャンセルして新規作成へ
+            </button>
+          </div>
+
+          <form id="lesson-form" novalidate>
+            <input type="hidden" id="f-id" />
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="f-date">レッスン日<span class="req">*</span></label>
+                <input type="date" id="f-date" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-time">開始時刻<span class="req">*</span></label>
+                <input type="time" id="f-time" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-program"
+                  >プログラム・スタジオ<span class="req">*</span></label
+                >
+                <select id="f-program" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-plan"
+                  >会員プラン・回数券<span class="req">*</span></label
+                >
+                <select id="f-plan" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-member">会員名<span class="req">*</span></label>
+                <input type="text" id="f-member" placeholder="例：佐々木 陽菜" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-member-no">会員番号</label>
+                <input type="text" id="f-member-no" placeholder="例：M-1042" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-remaining"
+                  >残り回数<span class="req">*</span></label
+                >
+                <input type="number" id="f-remaining" min="0" max="99" value="4" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-expire">回数券・月会費 有効期限</label>
+                <input type="date" id="f-expire" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-status">出席ステータス</label>
+                <select id="f-status">
+                  <option value="booked">予約中</option>
+                  <option value="checkedin">チェックイン済</option>
+                  <option value="waitlist">キャンセル待ち</option>
+                  <option value="cancelled">キャンセル</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-seat">利用枠・マシン番号</label>
+                <input type="text" id="f-seat" placeholder="例：リフォーマー #3 / バイク B-05" />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="f-memo">指導メモ・体調・更新案内メモ</label>
+                <textarea
+                  id="f-memo"
+                  placeholder="例：右肩の可動域に注意。残回数あと1回のためレッスン後に月8回プランをご案内予定。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-form-submit">
+                予約と回数券を保存
+              </button>
+              <button type="button" class="btn" id="btn-form-clear">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master Settings -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">プログラム・スタジオマスタ</h2>
+                <p class="card-subtitle">レッスン名・インストラクター・定員・スタジオを設定</p>
+              </div>
+            </div>
+            <div class="master-list" id="program-master-list"></div>
+            <form id="program-form" class="master-form" novalidate>
+              <input type="hidden" id="mp-id" />
+              <div class="field-group">
+                <label class="field-label" for="mp-name"
+                  >プログラム名<span class="req">*</span></label
+                >
+                <input
+                  type="text"
+                  id="mp-name"
+                  placeholder="例：マシンピラティス基礎（50分）"
+                  required
+                />
+              </div>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="mp-instructor">担当インストラクター</label>
+                  <input type="text" id="mp-instructor" placeholder="例：山本 涼子" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="mp-capacity">定員（名）</label>
+                  <input type="number" id="mp-capacity" min="1" value="8" />
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="mp-studio">スタジオ・拠点</label>
+                <input type="text" id="mp-studio" placeholder="例：栄スタジオA" />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-mp-submit">
+                  プログラムを追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-mp-cancel">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">会員プラン・回数券マスタ</h2>
+                <p class="card-subtitle">月会費プランや回数券の名称・付与回数・料金を管理</p>
+              </div>
+            </div>
+            <div class="master-list" id="plan-master-list"></div>
+            <form id="plan-form" class="master-form" novalidate>
+              <input type="hidden" id="mt-id" />
+              <div class="field-group">
+                <label class="field-label" for="mt-name"
+                  >プラン・回数券名<span class="req">*</span></label
+                >
+                <input type="text" id="mt-name" placeholder="例：月8回レギュラー会員" required />
+              </div>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="mt-count">付与回数</label>
+                  <input type="number" id="mt-count" min="1" value="8" />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="mt-price">料金（円）</label>
+                  <input type="number" id="mt-price" min="0" value="16500" />
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-mt-submit">
+                  プラン・回数券を追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-mt-cancel">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data Management -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>PCフォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge
+              等の対応ブラウザでは、PC内の任意フォルダ（OneDrive・Googleドライブ同期フォルダ含む）を指定し、変更のたびに
+              <code>hacomono-board-data.json</code>
+              へ自動保存できます。非対応ブラウザではブラウザ内（localStorage）へ自動保存されます。
+            </p>
+            <div class="storage-detail" id="data-fs-status">
+              現在の保存先: ブラウザ内保存（localStorage）
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-fs-connect">
+                保存フォルダを選択
+              </button>
+              <button type="button" class="btn btn-warning btn-sm hidden" id="btn-fs-reconnect">
+                前回のフォルダへ再接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btn-fs-disconnect">
+                フォルダ連携を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>CSVエクスポート（UTF-8 BOM付）</h3>
+            <p>
+              会員予約一覧・残回数・有効期限・指導メモを、Excelで文字化けせずに開ける
+              UTF-8（BOM付）CSV形式で出力します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">
+                CSVをダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>JSONバックアップ＆復元</h3>
+            <p>
+              レッスン予約データ・プログラムマスタ・会員プラン設定をまるごとJSONファイルで保存・復元できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">
+                JSONバックアップを保存
+              </button>
+              <label class="btn btn-sm file-btn" for="input-import-json">
+                JSONファイルから復元
+              </label>
+              <input
+                type="file"
+                id="input-import-json"
+                accept="application/json,.json"
+                class="hidden"
+              />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>サンプル再投入・全データ初期化</h3>
+            <p>
+              動作検証用に初期サンプルデータ（予約6件、プログラム4種、プラン4種）を再投入したり、全データを0件に初期化できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="btn-reseed-sample">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all">
+                全データを初期化（0件）
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/hacomono-ai-jisaku-daitai">解説記事へ戻る（hacomono代替）</a>
+          <a href="/app-kaihatsu">無料AIアプリ・ツール一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作する無料動作体験版です。入力データの外部送信は行いません。
+          URL共有による自動同期には対応していないため、複数人でのデータ共有時はJSONバックアップや共有フォルダ自動保存をご活用ください。
+          ご利用は自己責任となり、個別サポートおよび動作保証の対象外です。
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

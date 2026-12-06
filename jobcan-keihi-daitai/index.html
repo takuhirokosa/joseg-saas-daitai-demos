@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小規模会社向け経費精算・承認集計アプリ｜ジョブカン経費精算代替・無料体験版</title>
+    <meta
+      name="description"
+      content="ジョブカン経費精算の代替として使える、小規模会社向けの経費申請・ワンクリック承認・インボイス番号管理・勘定科目＆承認ステータス設定・会計ソフト取込用CSV出力までブラウザ内完結で試せる無料体験版アプリです。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">ジョブカン経費精算代替・無料体験版</span>
+          <h1 class="brand-title">小規模会社向け 経費申請・承認集計アプリ</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewClaimBtn">
+            ＋ 新規経費申請
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="barConnectFolderBtn">
+            保存フォルダを選択
+          </button>
+          <button type="button" class="btn btn-sm btn-warning hidden" id="barReconnectFolderBtn">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="barSaveNowBtn">今すぐ保存</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <section class="notice-banner" aria-label="ご利用上の注意">
+        <strong>ご利用前の注意（ブラウザ内完結・外部送信なし）：</strong>
+        本アプリのデータはすべてお使いのブラウザ（localStorage）または選択したローカルフォルダ内のみに保存され、外部サーバーへ一切送信されません。このURLを他の方へ共有しても、あなたの画面のデータは共有・同期されません。インボイス登録番号の適格性確認、電子帳簿保存法に基づく領収書保存、および会計仕訳の最終確認は、必ずお使いの会計ソフト・顧問税理士と連携して行ってください。本ツールは自己責任でのご利用となり、個別サポート対象外です。
+      </section>
+
+      <nav class="tab-nav" role="tablist" aria-label="機能切り替え">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+          id="tabBtnList"
+        >
+          1. 経費申請一覧・承認
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="form"
+          id="tabBtnForm"
+        >
+          2. 新規経費申請・編集
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="settings"
+          id="tabBtnSettings"
+        >
+          3. 勘定科目・承認ステータス設定
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          data-tab="data"
+          id="tabBtnData"
+        >
+          4. データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: Expense List & Approval -->
+      <section class="tab-panel" id="panel-list" data-panel="list" role="tabpanel">
+        <div class="kpi-grid" aria-label="集計サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">申請件数</div>
+            <div class="kpi-value" id="kpiTotalCount">0件</div>
+            <div class="kpi-sub" id="kpiTotalAmountSub">全申請合計 ¥0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">承認待ち</div>
+            <div class="kpi-value is-warning" id="kpiPendingCount">0件</div>
+            <div class="kpi-sub" id="kpiPendingAmountSub">承認待ち合計 ¥0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">承認済合計金額</div>
+            <div class="kpi-value is-primary" id="kpiApprovedAmount">¥0</div>
+            <div class="kpi-sub" id="kpiApprovedCountSub">承認済 0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">今月交通費</div>
+            <div class="kpi-value is-accent" id="kpiMonthlyTravelAmount">¥0</div>
+            <div class="kpi-sub" id="kpiMonthlyTravelSub">当月 0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">検索・ステータス絞り込み</h2>
+              <p class="card-subtitle">
+                申請者・支払先・インボイス番号・メモで検索し、一覧上からワンクリックで承認・差戻しができます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="resetFiltersBtn">絞り込み解除</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="searchInput">キーワード検索</label>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="支払先、申請者、インボイス番号、メモ、申請ID..."
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterCategory">勘定科目</label>
+              <select id="filterCategory">
+                <option value="">すべての勘定科目</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">承認ステータス</label>
+              <select id="filterStatus">
+                <option value="">すべてのステータス</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <button type="button" class="btn btn-secondary" id="quickExportCsvBtn">
+                CSV出力
+              </button>
+            </div>
+          </div>
+
+          <div class="status-chips" id="statusChips" aria-label="ステータスクイック絞り込み"></div>
+        </div>
+
+        <div class="list-summary-bar" id="listSummaryBar">
+          <span id="filteredCountText">表示中：0件</span>
+          <span class="list-summary-amount" id="filteredAmountText">表示合計：¥0</span>
+        </div>
+
+        <div class="record-list" id="claimList"></div>
+      </section>
+
+      <!-- Tab 2: New / Edit Expense Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="claimFormHeading">新規経費申請</h2>
+              <p class="card-subtitle">
+                経費の内容とインボイス登録番号・領収書メモを入力して登録します。勘定科目を選ぶと標準税区分が自動セットされます。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="claimEditBanner">
+            <span id="claimEditBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancelClaimEditBtn">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <div class="inline-warning hidden" id="formMasterWarning">
+            勘定科目または承認ステータスが0件です。先に「3.
+            勘定科目・承認ステータス設定」タブから追加するか、「4.
+            データ管理」タブからサンプルデータを再投入してください。
+          </div>
+
+          <form id="claimForm" novalidate>
+            <input type="hidden" id="claimIdInput" />
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="expenseDateInput"
+                  >日付（利用日・支払日）<span class="req">*</span></label
+                >
+                <input type="date" id="expenseDateInput" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="applicantNameInput"
+                  >申請者<span class="req">*</span></label
+                >
+                <input
+                  type="text"
+                  id="applicantNameInput"
+                  list="applicantSuggestions"
+                  placeholder="例：中村 翔太"
+                  required
+                />
+                <datalist id="applicantSuggestions"></datalist>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="categorySelect"
+                  >勘定科目<span class="req">*</span></label
+                >
+                <select id="categorySelect" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="statusSelect"
+                  >承認ステータス<span class="req">*</span></label
+                >
+                <select id="statusSelect" required></select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="vendorInput"
+                  >支払先（店名・交通区間など）<span class="req">*</span></label
+                >
+                <input
+                  type="text"
+                  id="vendorInput"
+                  placeholder="例：JR東海（名古屋〜東京 往復）、アスクル株式会社 など"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="amountInput"
+                  >金額（税込・円）<span class="req">*</span></label
+                >
+                <input
+                  type="number"
+                  id="amountInput"
+                  min="1"
+                  step="1"
+                  inputmode="numeric"
+                  placeholder="例：2480"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="taxTypeSelect"
+                  >税区分<span class="req">*</span></label
+                >
+                <select id="taxTypeSelect" required>
+                  <option value="10%">10%（標準税率）</option>
+                  <option value="8%軽減">8%軽減（飲食料品等）</option>
+                  <option value="非課税">非課税（印紙・切手・保険料等）</option>
+                  <option value="対象外">対象外（不課税・海外取引等）</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="invoiceNumberInput"
+                  >インボイス登録番号（適格請求書発行事業者番号・任意）</label
+                >
+                <input
+                  type="text"
+                  id="invoiceNumberInput"
+                  placeholder="例：T1234567890001（T＋13桁の半角数字／未登録・交通系IC等は空欄可）"
+                  maxlength="14"
+                />
+                <span class="field-hint">
+                  入力時は「T」＋13桁の数字形式で記録されます（ハイフンや小文字の t
+                  は自動で整形します）。
+                </span>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="memoInput"
+                  >メモ（利用目的・訪問先・同席者等）</label
+                >
+                <textarea
+                  id="memoInput"
+                  placeholder="訪問先企業名、打合せ内容、購入品目の用途などを記入してください"
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="receiptMemoInput"
+                  >領収書メモ（原本保管場所・PDF名・領収書番号等）</label
+                >
+                <input
+                  type="text"
+                  id="receiptMemoInput"
+                  placeholder="例：電子領収書PDF保存済（202612_receipt_01.pdf）／原本を総務BOXへ提出"
+                />
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="submitClaimBtn">
+                申請を登録する
+              </button>
+              <button type="button" class="btn" id="resetClaimFormBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Settings (Account Categories & Approval Statuses) -->
+      <section class="tab-panel hidden" id="panel-settings" data-panel="settings" role="tabpanel">
+        <div class="master-grid">
+          <!-- Account Category Settings -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">勘定科目設定</h2>
+                <p class="card-subtitle">
+                  申請フォームで選ぶ勘定科目・標準税区分・今月交通費への集計対象を管理します。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="categoryMasterList"></div>
+
+            <div class="edit-banner hidden" id="categoryEditBanner">
+              <span id="categoryEditBannerText">勘定科目を編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelCategoryEditBtn">
+                編集キャンセル
+              </button>
+            </div>
+
+            <form class="master-form" id="categoryMasterForm" novalidate>
+              <input type="hidden" id="categoryEditId" />
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label class="field-label" for="categoryNameInput"
+                    >勘定科目名<span class="req">*</span></label
+                  >
+                  <input
+                    type="text"
+                    id="categoryNameInput"
+                    placeholder="例：旅費交通費、新聞図書費"
+                    required
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="categoryDefaultTaxSelect"
+                    >標準税区分<span class="req">*</span></label
+                  >
+                  <select id="categoryDefaultTaxSelect" required>
+                    <option value="10%">10%</option>
+                    <option value="8%軽減">8%軽減</option>
+                    <option value="非課税">非課税</option>
+                    <option value="対象外">対象外</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="categoryDescInput">説明・用途メモ</label>
+                <input
+                  type="text"
+                  id="categoryDescInput"
+                  placeholder="例：電車・バス・タクシー・出張旅費など"
+                />
+              </div>
+
+              <label class="checkbox-row" for="categoryIsTravelInput">
+                <input type="checkbox" id="categoryIsTravelInput" />
+                <span>集計カード「今月交通費」の集計対象に含める</span>
+              </label>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="submitCategoryBtn">
+                  勘定科目を追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Approval Status Settings -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">承認ステータス設定</h2>
+                <p class="card-subtitle">
+                  一覧の絞り込みやワンクリック承認に連動するステータスを追加・編集・削除できます。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="statusMasterList"></div>
+
+            <div class="edit-banner hidden" id="statusEditBanner">
+              <span id="statusEditBannerText">ステータスを編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelStatusEditBtn">
+                編集キャンセル
+              </button>
+            </div>
+
+            <form class="master-form" id="statusMasterForm" novalidate>
+              <input type="hidden" id="statusEditId" />
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label class="field-label" for="statusNameInput"
+                    >ステータス名<span class="req">*</span></label
+                  >
+                  <input
+                    type="text"
+                    id="statusNameInput"
+                    placeholder="例：一次承認済、経理確認中"
+                    required
+                  />
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="statusRoleSelect"
+                    >集計区分<span class="req">*</span></label
+                  >
+                  <select id="statusRoleSelect" required>
+                    <option value="pending">承認待ち扱い</option>
+                    <option value="approved">承認済扱い</option>
+                    <option value="rejected">差戻し扱い</option>
+                    <option value="settled">精算済・完了扱い</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="statusToneSelect"
+                  >表示カラー<span class="req">*</span></label
+                >
+                <select id="statusToneSelect" required>
+                  <option value="warning">アンバー（承認待ち・注意）</option>
+                  <option value="primary">ブルー（承認済・標準）</option>
+                  <option value="danger">レッド（差戻し・要修正）</option>
+                  <option value="success">グリーン（精算済・完了）</option>
+                  <option value="neutral">グレー（保留・その他）</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="statusDescInput">説明メモ</label>
+                <input
+                  type="text"
+                  id="statusDescInput"
+                  placeholder="例：上長確認待ちの申請ステータス"
+                />
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="submitStatusBtn">
+                  ステータスを追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data Management -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・保存設定・CSV出力</h2>
+              <p class="card-subtitle">
+                PC版Chrome /
+                Edge向けのローカルフォルダ自動保存、会計ソフト取込用CSV出力、JSONバックアップと復元を行えます。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>指定フォルダ自動保存（PC版 Chrome / Edge）</h3>
+              <p id="folderSupportNote">
+                対応ブラウザ（PC版 Chrome / Edge
+                等）では、指定フォルダ内のJSONファイルへ変更のたびに自動保存できます。非対応ブラウザでは自動的にブラウザ内（localStorage）へ保存されます。
+              </p>
+              <p id="folderDetailStatus">現在の保存モード：localStorage（ブラウザ内保存）</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="dataConnectFolderBtn">
+                  保存フォルダを選択
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-warning btn-sm hidden"
+                  id="dataReconnectFolderBtn"
+                >
+                  フォルダへ再接続
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="dataSaveNowBtn">
+                  今すぐフォルダへ保存
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm hidden"
+                  id="dataDisconnectFolderBtn"
+                >
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>会計ソフト取込用 CSV出力（UTF-8 BOM付）</h3>
+              <p>
+                Excel・freee・マネーフォワード・弥生会計などへ取り込みやすいUTF-8（BOM付）形式で出力します。インボイス登録番号や領収書メモも含まれます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportAllCsvBtn">
+                  全件CSVを出力
+                </button>
+                <button type="button" class="btn btn-sm" id="exportApprovedCsvBtn">
+                  承認済・精算済のみCSV出力
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ・復元</h3>
+              <p>
+                経費申請データと勘定科目・承認ステータス設定をまとめてJSONファイルに保存・復元できます。別PCへの移行や月次退避に使えます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-sm" id="exportJsonBtn">
+                  JSONバックアップ保存
+                </button>
+                <button type="button" class="btn btn-sm" id="importJsonBtn">JSONから復元</button>
+                <input
+                  type="file"
+                  id="importJsonInput"
+                  class="file-input-hidden"
+                  accept="application/json,.json"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプル再投入・全データ初期化</h3>
+              <p>
+                動作確認後に初期サンプル（6件）へ戻したり、すべての申請と設定を0件に初期化できます（実行前に確認ダイアログが表示されます）。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="resetAllDataBtn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/jobcan-keihi-ai-jisaku-daitai">ジョブカン経費精算の代替・自作ガイドへ戻る</a>
+          <a href="/app-kaihatsu">自作アプリ開発・一覧を見る</a>
+          <a href="/ai-monetize-lab">AIマネタイズ・業務効率化ラボ</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本アプリはブラウザ内完結型で動作し、入力データは外部サーバーへ一切送信されません。<br />
+          ※インボイス登録番号の有効性確認、電子帳簿保存法に基づく領収書原本の保存要件、および会計仕訳の最終確認は、必ずご利用中の会計ソフト・顧問税理士と連携のうえ実施してください。<br />
+          ※本無料体験版のご利用は自己責任となり、個別の導入・運用サポートは対象外です。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

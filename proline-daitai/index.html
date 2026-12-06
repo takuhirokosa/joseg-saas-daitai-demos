@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      LINEシナリオ設計・友だちタグ＆予約管理シミュレーションボード｜プロラインフリー代替・体験版
+    </title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">プロラインフリー代替・体験版</span>
+          <h1 class="brand-title">LINEシナリオ設計・友だちタグ＆予約管理ボード</h1>
+        </div>
+        <div class="header-stats" id="header-stats" aria-label="登録件数サマリー"></div>
+      </div>
+    </header>
+
+    <div id="storage-bar" class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span id="storage-status-text" class="storage-status-text">
+          保存先: ブラウザ内（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" id="bar-connect-btn" class="btn btn-secondary btn-sm">
+            保存フォルダを選択
+          </button>
+          <button type="button" id="bar-reconnect-btn" class="btn btn-warning btn-sm hidden">
+            フォルダへ再接続
+          </button>
+          <button type="button" id="bar-disconnect-btn" class="btn btn-sm hidden">連携解除</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結・外部送信なし</strong>で動作します（入力データはお使いの端末内または選択したPCフォルダのみに保存され、LINE社や外部サーバーへ送信されません）。LINE公式アカウントの<strong
+          >自動プッシュ配信・リッチメニュー自動切替・Googleカレンダー双方向同期には別途LINE
+          Messaging API等の外部連携が必要</strong
+        >です。シナリオ設計・予約管理・LINE公式チャットへの文面コピー運用としてご利用ください（自己責任・個別サポート対象外）。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="sim">
+          1. シナリオ分岐シミュレーター
+        </button>
+        <button type="button" class="tab-btn" data-tab="friends">2. 友だち・タグ＆予約台帳</button>
+        <button type="button" class="tab-btn" data-tab="master">3. シナリオ・タグ＆予約枠</button>
+        <button type="button" class="tab-btn" data-tab="data">4. データ管理・保存</button>
+      </nav>
+
+      <!-- Tab 1: Scenario Branch Simulator -->
+      <section id="tab-sim" class="tab-panel" data-panel="sim">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">LINEシナリオ分岐＆予約導線シミュレーター</h2>
+              <p class="card-subtitle">
+                友だちの回答を選ぶと、遷移先シナリオ・自動付与タグ・配信メッセージ案がリアルタイムに切り替わります。
+              </p>
+            </div>
+            <button type="button" id="sim-reset-btn" class="btn btn-sm">選択をリセット</button>
+          </div>
+
+          <div class="sim-grid">
+            <div class="sim-step-box">
+              <div class="sim-step-title">STEP 1：興味・相談テーマ</div>
+              <div id="sim-q1" class="sim-options"></div>
+            </div>
+            <div class="sim-step-box">
+              <div class="sim-step-title">STEP 2：導入・検討タイミング</div>
+              <div id="sim-q2" class="sim-options"></div>
+            </div>
+            <div class="sim-step-box">
+              <div class="sim-step-title">STEP 3：希望アクション</div>
+              <div id="sim-q3" class="sim-options"></div>
+            </div>
+          </div>
+
+          <div id="sim-result" class="sim-result-box"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Friends, Tags & Reservations -->
+      <section id="tab-friends" class="tab-panel hidden" data-panel="friends">
+        <div class="kpi-grid" aria-label="サマリー指標">
+          <div class="kpi-card">
+            <div class="kpi-label">登録友だち数</div>
+            <div id="kpi-total" class="kpi-value is-primary">0名</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">予約確定中</div>
+            <div id="kpi-booked" class="kpi-value is-accent">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">面談・来店実施済</div>
+            <div id="kpi-done" class="kpi-value is-success">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">運用シナリオ数</div>
+            <div id="kpi-scenarios" class="kpi-value">0本</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 id="friend-form-heading" class="card-title">友だち・予約の新規登録／編集</h2>
+              <p class="card-subtitle">
+                LINE表示名・企業名・現在シナリオ・タグ・予約枠をまとめて登録できます。
+              </p>
+            </div>
+            <button type="button" id="toggle-friend-form-btn" class="btn btn-primary btn-sm">
+              ＋ 登録フォームを開く
+            </button>
+          </div>
+
+          <div id="friend-form-wrap" class="hidden">
+            <div id="friend-edit-banner" class="edit-banner hidden">
+              <span id="friend-edit-banner-text">編集中</span>
+              <button type="button" id="friend-cancel-edit-btn" class="btn btn-sm">
+                編集をキャンセル
+              </button>
+            </div>
+
+            <form id="friend-form" novalidate>
+              <div class="form-grid">
+                <div class="field-group">
+                  <label for="fr-company" class="field-label">
+                    会社名・店舗名<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="fr-company"
+                    required
+                    placeholder="例：株式会社ナゴヤ不動産パートナーズ"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="fr-line-name" class="field-label">
+                    LINE表示名<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="fr-line-name"
+                    required
+                    placeholder="例：山田＠ナゴヤ不動産"
+                  />
+                </div>
+
+                <div class="field-group">
+                  <label for="fr-contact" class="field-label">担当者氏名</label>
+                  <input type="text" id="fr-contact" placeholder="例：山田 浩司" />
+                </div>
+
+                <div class="field-group">
+                  <label for="fr-scenario" class="field-label">現在のシナリオ</label>
+                  <select id="fr-scenario"></select>
+                </div>
+
+                <div class="field-group">
+                  <label for="fr-slot" class="field-label">予約メニュー・枠</label>
+                  <select id="fr-slot"></select>
+                </div>
+
+                <div class="field-group">
+                  <label for="fr-res-status" class="field-label">予約ステータス</label>
+                  <select id="fr-res-status">
+                    <option value="未予約">未予約</option>
+                    <option value="予約確定">予約確定</option>
+                    <option value="実施済み">実施済み</option>
+                    <option value="キャンセル">キャンセル</option>
+                  </select>
+                </div>
+
+                <div class="field-group form-full">
+                  <span class="field-label">付与タグ（複数選択可）</span>
+                  <div id="fr-tags-group" class="tag-check-group"></div>
+                </div>
+
+                <div class="field-group form-full">
+                  <label for="fr-memo" class="field-label">対応メモ・ヒアリング内容</label>
+                  <textarea
+                    id="fr-memo"
+                    placeholder="例：LINE経由の事前アンケート内容、予約前の確認事項など"
+                  ></textarea>
+                </div>
+              </div>
+
+              <div class="btn-row" style="margin-top: 14px">
+                <button type="submit" id="fr-submit-btn" class="btn btn-primary">
+                  この内容で登録する
+                </button>
+                <button type="button" id="fr-reset-btn" class="btn">入力をリセット</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-grid">
+            <div class="field-group">
+              <label for="filter-keyword" class="field-label">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-keyword"
+                placeholder="会社名・LINE名・担当者・メモで絞り込み"
+              />
+            </div>
+            <div class="field-group">
+              <label for="filter-scenario" class="field-label">シナリオ</label>
+              <select id="filter-scenario"></select>
+            </div>
+            <div class="field-group">
+              <label for="filter-tag" class="field-label">タグ</label>
+              <select id="filter-tag"></select>
+            </div>
+            <div class="field-group">
+              <label for="filter-res-status" class="field-label">予約状況</label>
+              <select id="filter-res-status">
+                <option value="">すべての予約状況</option>
+                <option value="未予約">未予約</option>
+                <option value="予約確定">予約確定</option>
+                <option value="実施済み">実施済み</option>
+                <option value="キャンセル">キャンセル</option>
+              </select>
+            </div>
+          </div>
+          <div class="btn-row" style="margin-top: 10px">
+            <button type="button" id="filter-clear-btn" class="btn btn-sm">絞り込みクリア</button>
+            <span id="list-count-text" class="muted">0件表示</span>
+          </div>
+        </div>
+
+        <div id="friend-list" class="record-list"></div>
+      </section>
+
+      <!-- Tab 3: Scenarios, Tags & Reservation Slots Master -->
+      <section id="tab-master" class="tab-panel hidden" data-panel="master">
+        <div class="master-grid">
+          <!-- Scenarios master -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">LINEシナリオマスタ</h2>
+                <p class="card-subtitle">
+                  友だち追加後・予約前リマインド・成約後などのステップシナリオを管理します。
+                </p>
+              </div>
+            </div>
+
+            <div id="scenario-list" class="master-list"></div>
+
+            <div id="scenario-edit-banner" class="edit-banner hidden">
+              <span id="scenario-edit-banner-text">シナリオを編集中</span>
+              <button type="button" id="scenario-cancel-btn" class="btn btn-sm">キャンセル</button>
+            </div>
+
+            <form id="scenario-form" class="master-form" novalidate>
+              <div class="master-form-row">
+                <div class="field-group">
+                  <label for="sc-name" class="field-label">
+                    シナリオ名<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="sc-name"
+                    required
+                    placeholder="例：初回面談前リマインドシナリオ"
+                  />
+                </div>
+                <div class="field-group">
+                  <label for="sc-steps" class="field-label">ステップ数（通）</label>
+                  <input type="number" id="sc-steps" min="1" max="100" value="5" />
+                </div>
+              </div>
+              <div class="field-group">
+                <label for="sc-message" class="field-label">
+                  配信要点・代表メッセージ<span class="req">*</span>
+                </label>
+                <textarea
+                  id="sc-message"
+                  required
+                  placeholder="例：予約確定直後にZoom URLを送信し、前日18時と当日1時間前にリマインド配信"
+                ></textarea>
+              </div>
+              <div class="btn-row">
+                <button type="submit" id="sc-submit-btn" class="btn btn-primary btn-sm">
+                  シナリオを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Tags & Reservation Slots -->
+          <div class="master-stack">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">友だちタグマスタ</h2>
+                  <p class="card-subtitle">
+                    セグメント配信・行動履歴の分類に使うタグを管理します。
+                  </p>
+                </div>
+              </div>
+
+              <div id="tag-master-list" class="tag-master-list"></div>
+
+              <form id="tag-form" class="master-form" novalidate>
+                <div class="master-form-row">
+                  <div class="field-group">
+                    <label for="tag-name" class="field-label">
+                      タグ名<span class="req">*</span>
+                    </label>
+                    <input type="text" id="tag-name" required placeholder="例：今月導入検討" />
+                  </div>
+                  <div class="field-group">
+                    <label for="tag-color" class="field-label">ラベル色</label>
+                    <select id="tag-color">
+                      <option value="green">グリーン</option>
+                      <option value="blue">ブルー</option>
+                      <option value="amber">アンバー</option>
+                      <option value="purple">パープル</option>
+                      <option value="rose">ローズ</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="btn-row">
+                  <button type="submit" class="btn btn-primary btn-sm">タグを追加</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">予約メニュー・枠マスタ</h2>
+                  <p class="card-subtitle">個別面談・説明会・店舗来店の予約枠を管理します。</p>
+                </div>
+              </div>
+
+              <div id="slot-list" class="master-list"></div>
+
+              <div id="slot-edit-banner" class="edit-banner hidden">
+                <span id="slot-edit-banner-text">予約枠を編集中</span>
+                <button type="button" id="slot-cancel-btn" class="btn btn-sm">キャンセル</button>
+              </div>
+
+              <form id="slot-form" class="master-form" novalidate>
+                <div class="field-group">
+                  <label for="slot-title" class="field-label">
+                    予約メニュー名<span class="req">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="slot-title"
+                    required
+                    placeholder="例：オンライン個別デモ相談（45分）"
+                  />
+                </div>
+                <div class="master-form-row">
+                  <div class="field-group">
+                    <label for="slot-datetime" class="field-label">日時枠</label>
+                    <input
+                      type="text"
+                      id="slot-datetime"
+                      placeholder="例：12/16(水) 14:00〜14:45"
+                    />
+                  </div>
+                  <div class="field-group">
+                    <label for="slot-capacity" class="field-label">定員（枠）</label>
+                    <input type="number" id="slot-capacity" min="1" max="500" value="3" />
+                  </div>
+                </div>
+                <div class="btn-row">
+                  <button type="submit" id="slot-submit-btn" class="btn btn-primary btn-sm">
+                    予約枠を追加
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data Management -->
+      <section id="tab-data" class="tab-panel hidden" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ管理・保存設定</h2>
+              <p class="card-subtitle">
+                データは端末内のみで保存・書き出しされます。外部サーバーへの送信は一切行いません。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>ローカルフォルダ自動保存（File System Access API）</h3>
+              <p>
+                Chrome / Edge で任意のフォルダを選ぶと、変更のたびに
+                <code>proline-daitai-data.json</code>
+                へ自動保存します。非対応ブラウザ（Safari / Firefox / スマホ等）では localStorage
+                へ自動フォールバックします。
+              </p>
+              <div id="data-fs-status" class="data-status-pill">現在の保存先: localStorage</div>
+              <div class="btn-row">
+                <button type="button" id="fs-connect-btn" class="btn btn-primary btn-sm">
+                  保存フォルダを選択
+                </button>
+                <button type="button" id="fs-save-now-btn" class="btn btn-secondary btn-sm hidden">
+                  今すぐフォルダへ保存
+                </button>
+                <button type="button" id="fs-reconnect-btn" class="btn btn-warning btn-sm hidden">
+                  再接続（権限確認）
+                </button>
+                <button type="button" id="fs-disconnect-btn" class="btn btn-sm hidden">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>CSVエクスポート（UTF-8 BOM付き）</h3>
+              <p>
+                友だち一覧・現在シナリオ・付与タグ・予約ステータスを、Excelで文字化けしにくいUTF-8（BOM付き）CSV形式でダウンロードします。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm">
+                  友だち・予約台帳をCSV出力
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>JSONバックアップ＆復元</h3>
+              <p>
+                友だち・シナリオ・タグ・予約枠のすべての設定をJSONファイルへ書き出し・復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="export-json-btn" class="btn btn-secondary btn-sm">
+                  全データをJSON書き出し
+                </button>
+                <button type="button" id="import-json-btn" class="btn btn-sm">
+                  JSONファイルから復元
+                </button>
+                <input
+                  type="file"
+                  id="import-json-input"
+                  class="file-input-hidden"
+                  accept="application/json,.json"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>サンプル再投入・全データ初期化</h3>
+              <p>
+                デモ用の初期データ（日本企業サンプル6件・シナリオ4本・タグ6種・予約枠3件）へ戻すか、全データを0件にリセットできます。実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="reseed-btn" class="btn btn-warning btn-sm">
+                  サンプルデータを再投入
+                </button>
+                <button type="button" id="reset-all-btn" class="btn btn-danger btn-sm">
+                  全データを初期化（0件にする）
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/proline-ai-jisaku-daitai">プロラインフリー代替の解説記事へ戻る</a>
+          <a href="/app-kaihatsu">AI業務アプリ開発・相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズ研究室</a>
+        </div>
+        <p class="footer-disclaimer">
+          免責事項：本体験版はブラウザ内完結・外部送信なしで動作するLINEシナリオ設計・友だちタグ・予約管理ボードです。LINE公式アカウントへの自動プッシュ配信・条件分岐による自動ステップ送信・リッチメニュー自動切替・Googleカレンダー連携を行うには、LINE
+          Messaging API
+          等の外部サービス連携が別途必要になります。本ツールの利用により生じた損害について当方は一切の責任を負いません。自己責任にてご利用ください（無料体験版のため個別サポート対象外）。
+        </p>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

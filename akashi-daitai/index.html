@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>勤怠・有給休暇管理ボード｜AKASHI代替・無料体験版</title>
+    <meta
+      name="description"
+      content="日次勤怠の労働時間・残業の自動計算、有給休暇の残日数と年5日取得義務のチェック、月次の残業アラートをブラウザ内完結で試せるAKASHI代替の無料体験版アプリ。"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-title">勤怠・有給休暇ワークベンチ</span>
+          <span class="brand-badge">AKASHI代替・無料体験版</span>
+        </div>
+        <nav class="main-tabs" id="main-tabs" aria-label="メインメニュー">
+          <button type="button" class="tab-btn active" data-tab="daily">🕘 日次勤怠</button>
+          <button type="button" class="tab-btn" data-tab="leave">🌴 有給休暇</button>
+          <button type="button" class="tab-btn" data-tab="monthly">📊 月次集計・残業</button>
+          <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="notice-banner" role="note" aria-label="ご利用上の注意">
+      <div class="notice-banner-inner">
+        <span class="notice-tag">ブラウザ内保存・外部送信なし</span>
+        <span class="notice-text"
+          >入力した従業員・勤怠・有給データはお使いのブラウザ内（または選んだPCフォルダ）だけに保存され、外部サーバーへ一切送信されません。<strong>この画面からICカードや指静脈での打刻、給与計算ソフトへの自動連携は行われません</strong>（集計結果をCSV出力して給与計算の突き合わせにご活用ください）。</span
+        >
+      </div>
+    </div>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <section id="tab-daily" class="tab-panel" aria-label="日次勤怠一覧"></section>
+      <section
+        id="tab-leave"
+        class="tab-panel hidden"
+        aria-label="有給休暇の残日数と取得義務"
+      ></section>
+      <section
+        id="tab-monthly"
+        class="tab-panel hidden"
+        aria-label="月次集計と残業アラート"
+      ></section>
+      <section id="tab-data" class="tab-panel hidden" aria-label="データ管理"></section>
+    </main>
+
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/akashi-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリは中小企業向けの勤怠・有給休暇管理の体験・社内棚卸し用参考ツールです。入力された従業員・勤怠・有給データはご利用のブラウザ内、またはお客様が選択したパソコン内のフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。ブラウザの履歴削除等による消失を防ぐため、PCフォルダ自動保存または定期的なJSONバックアップをご利用ください。割増賃金の計算、36協定の上限判定、年次有給休暇の付与日数、年5日取得義務の最終判断は必ず社会保険労務士・自社の就業規則と照合のうえ行ってください。本アプリの利用により生じたデータ消失・計算誤り・損害等について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポートには対応しておりません。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

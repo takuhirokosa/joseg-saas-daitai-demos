@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>小規模チーム打刻・勤怠集計＆残業チェック台帳｜HRMOS勤怠代替・体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">HRMOS勤怠代替・無料体験版</span>
+          <h1 class="brand-title">小規模チーム打刻・勤怠集計＆残業チェック台帳</h1>
+        </div>
+        <div class="header-clock" id="header-clock" aria-live="off">--:--:--</div>
+      </div>
+    </header>
+
+    <div id="storage-bar" class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <div id="storage-status-text" class="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </div>
+        <div class="storage-actions">
+          <button type="button" id="btn-pick-folder-top" class="btn btn-sm">
+            PCフォルダ自動保存を設定
+          </button>
+          <button type="button" id="btn-reconnect-folder-top" class="btn btn-warning btn-sm hidden">
+            フォルダへ再接続
+          </button>
+          <button type="button" id="btn-disconnect-folder-top" class="btn btn-sm hidden">
+            フォルダ連携を解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前にご確認ください（ブラウザ内完結・外部送信なし）：</strong>
+        本アプリはブラウザ内だけで動作する無料体験版です。打刻・勤怠データはご利用のブラウザ（localStorage）または選択したPCフォルダにのみ保存され、外部サーバーへ送信されることはありません。実働時間・残業時間・36協定アラートは簡易計算です。法定労働時間・法定休憩・割増賃金（時間外・深夜・休日）の最終確認は、必ず社労士または労務担当者にて行ってください。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="メイン機能タブ">
+        <button
+          type="button"
+          class="tab-btn active"
+          data-tab="list"
+          role="tab"
+          aria-selected="true"
+        >
+          ⏱️ 打刻＆勤怠一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" role="tab" aria-selected="false">
+          📝 勤怠登録・修正
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" role="tab" aria-selected="false">
+          ⚙️ メンバー・勤務設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" role="tab" aria-selected="false">
+          💾 CSV出力・保存・初期化
+        </button>
+      </nav>
+
+      <!-- Tab 1: 打刻＆勤怠一覧 -->
+      <section id="panel-list" class="tab-panel" data-panel="list">
+        <!-- Quick Punch -->
+        <div class="card punch-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">ワンクリック出退勤打刻（本日分）</h2>
+              <p class="card-subtitle">メンバーと勤務区分を選んで現在時刻で打刻できます。</p>
+            </div>
+          </div>
+          <div class="punch-grid">
+            <div class="field-group">
+              <label for="punch-member" class="field-label">打刻メンバー</label>
+              <select id="punch-member"></select>
+            </div>
+            <div class="field-group">
+              <label for="punch-worktype" class="field-label">勤務区分</label>
+              <select id="punch-worktype"></select>
+            </div>
+            <div class="punch-buttons">
+              <button type="button" id="btn-clock-in" class="btn btn-primary">出勤打刻</button>
+              <button type="button" id="btn-clock-out" class="btn btn-success">退勤打刻</button>
+              <button type="button" id="btn-paid-leave" class="btn btn-secondary">有給登録</button>
+            </div>
+          </div>
+          <div id="punch-status-note" class="punch-status-note"></div>
+        </div>
+
+        <!-- KPI -->
+        <div class="kpi-grid" aria-label="勤怠サマリー">
+          <div class="kpi-card primary">
+            <div class="kpi-label">表示中の勤怠件数</div>
+            <div id="kpi-count" class="kpi-value is-primary">0件</div>
+            <div id="kpi-count-sub" class="kpi-sub">出勤 0件 / 有給 0件</div>
+          </div>
+          <div class="kpi-card accent">
+            <div class="kpi-label">総実働時間</div>
+            <div id="kpi-work-hours" class="kpi-value is-accent">0.0h</div>
+            <div id="kpi-work-sub" class="kpi-sub">休憩差引後の合計</div>
+          </div>
+          <div class="kpi-card warning">
+            <div class="kpi-label">総残業時間</div>
+            <div id="kpi-overtime-hours" class="kpi-value is-warning">0.0h</div>
+            <div id="kpi-overtime-sub" class="kpi-sub">所定時間超過分</div>
+          </div>
+          <div class="kpi-card danger">
+            <div class="kpi-label">残業注意・打刻漏れ</div>
+            <div id="kpi-alert-count" class="kpi-value is-danger">0件</div>
+            <div id="kpi-alert-sub" class="kpi-sub">要確認レコード・上限警戒</div>
+          </div>
+        </div>
+
+        <!-- Member Monthly Summary & Overtime Check -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">メンバー別 勤怠集計＆残業チェック</h2>
+              <p id="summary-period-label" class="card-subtitle">
+                全期間集計（月フィルタを指定すると対象月で集計します）
+              </p>
+            </div>
+            <button type="button" id="btn-quick-summary-csv" class="btn btn-secondary btn-sm">
+              月次集計CSV出力
+            </button>
+          </div>
+          <div id="member-summary-grid" class="summary-grid"></div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="card">
+          <div class="filter-grid">
+            <div class="field-group">
+              <label for="filter-query" class="field-label">キーワード検索</label>
+              <input type="text" id="filter-query" placeholder="氏名・部署・メモ・勤務区分" />
+            </div>
+            <div class="field-group">
+              <label for="filter-member" class="field-label">メンバー</label>
+              <select id="filter-member">
+                <option value="">全員</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="filter-status" class="field-label">ステータス</label>
+              <select id="filter-status">
+                <option value="">すべて</option>
+                <option value="確定">確定</option>
+                <option value="勤務中">勤務中</option>
+                <option value="打刻漏れ確認">打刻漏れ確認</option>
+                <option value="有給">有給</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="filter-month" class="field-label">対象月</label>
+              <input type="month" id="filter-month" />
+            </div>
+            <div class="field-group">
+              <button type="button" id="btn-reset-filters" class="btn btn-sm">条件クリア</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Records -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">日次勤怠レコード一覧</h2>
+              <p id="record-list-meta" class="card-subtitle">表示中：0件</p>
+            </div>
+            <button type="button" id="btn-quick-new-record" class="btn btn-primary btn-sm">
+              ＋ 勤怠を手動登録
+            </button>
+          </div>
+          <div id="record-list" class="record-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 勤怠登録・修正 -->
+      <section id="panel-form" class="tab-panel hidden" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 id="form-heading" class="card-title">勤怠レコードの新規登録</h2>
+              <p class="card-subtitle">
+                直行直帰や打刻漏れの修正、有給休暇の事前登録はこちらから入力できます。
+              </p>
+            </div>
+            <button type="button" id="btn-cancel-edit" class="btn btn-sm hidden">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="record-form" class="form-stack">
+            <input type="hidden" id="edit-record-id" />
+
+            <div class="form-row-3">
+              <div class="field-group">
+                <label for="rec-member" class="field-label">
+                  メンバー<span class="req">*</span>
+                </label>
+                <select id="rec-member" required></select>
+              </div>
+              <div class="field-group">
+                <label for="rec-date" class="field-label"> 勤務日<span class="req">*</span> </label>
+                <input type="date" id="rec-date" required />
+              </div>
+              <div class="field-group">
+                <label for="rec-worktype" class="field-label">
+                  勤務区分<span class="req">*</span>
+                </label>
+                <select id="rec-worktype" required></select>
+              </div>
+            </div>
+
+            <div class="form-row-4">
+              <div class="field-group">
+                <label for="rec-clock-in" class="field-label">出勤時刻</label>
+                <input type="time" id="rec-clock-in" />
+              </div>
+              <div class="field-group">
+                <label for="rec-clock-out" class="field-label">退勤時刻</label>
+                <input type="time" id="rec-clock-out" />
+              </div>
+              <div class="field-group">
+                <label for="rec-break" class="field-label">休憩時間（分）</label>
+                <input type="number" id="rec-break" min="0" max="480" step="5" value="60" />
+              </div>
+              <div class="field-group">
+                <label for="rec-status" class="field-label">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="rec-status" required>
+                  <option value="確定">確定</option>
+                  <option value="勤務中">勤務中</option>
+                  <option value="打刻漏れ確認">打刻漏れ確認</option>
+                  <option value="有給">有給</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="calc-preview" class="calc-preview">
+              実働時間・残業時間・法定休憩チェックの目安がここに表示されます。
+            </div>
+
+            <div class="field-group">
+              <label for="rec-memo" class="field-label">業務メモ・残業理由・申請備考</label>
+              <textarea
+                id="rec-memo"
+                rows="3"
+                placeholder="例：月次リリース確認のため残業1.5h／客先訪問のため直行直帰"
+              ></textarea>
+            </div>
+
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">この内容で保存する</button>
+              <button type="button" id="btn-reset-record-form" class="btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: メンバー・勤務設定 -->
+      <section id="panel-master" class="tab-panel hidden" data-panel="master">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">チームメンバーマスタ（所定時間・月間残業アラート上限）</h2>
+              <p class="card-subtitle">
+                メンバーごとの1日所定労働時間と月間残業アラート基準（36協定上限の45h未満など）を設定できます。
+              </p>
+            </div>
+          </div>
+          <form id="member-form" class="member-form-grid">
+            <input type="text" id="new-member-name" placeholder="氏名（例：山田 健太）" required />
+            <input type="text" id="new-member-dept" placeholder="部署（例：開発部）" required />
+            <select id="new-member-emp">
+              <option value="正社員">正社員</option>
+              <option value="契約社員">契約社員</option>
+              <option value="パート・アルバイト">パート・アルバイト</option>
+              <option value="業務委託">業務委託</option>
+            </select>
+            <input
+              type="number"
+              id="new-member-hours"
+              min="1"
+              max="12"
+              step="0.5"
+              value="8"
+              placeholder="所定h/日"
+              required
+            />
+            <input
+              type="number"
+              id="new-member-ot-limit"
+              min="5"
+              max="80"
+              step="5"
+              value="35"
+              placeholder="残業警告h/月"
+              required
+            />
+            <button type="submit" class="btn btn-primary btn-sm">メンバー追加</button>
+          </form>
+          <div id="member-master-list" class="master-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">勤務区分マスタ（標準始業・終業・休憩）</h2>
+              <p class="card-subtitle">
+                打刻や手動登録で選べる勤務区分と標準休憩時間を管理します。
+              </p>
+            </div>
+          </div>
+          <form id="worktype-form" class="worktype-form-grid">
+            <input
+              type="text"
+              id="new-wt-name"
+              placeholder="区分名（例：フレックス / 時短勤務）"
+              required
+            />
+            <input type="time" id="new-wt-start" value="09:00" required />
+            <input type="time" id="new-wt-end" value="18:00" required />
+            <input type="number" id="new-wt-break" min="0" max="180" step="5" value="60" required />
+            <button type="submit" class="btn btn-primary btn-sm">区分を追加</button>
+          </form>
+          <div id="worktype-master-list" class="master-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4: CSV出力・保存・初期化 -->
+      <section id="panel-data" class="tab-panel hidden" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">勤怠CSV出力・PCフォルダ自動保存・データ初期化</h2>
+              <p class="card-subtitle">
+                給与計算ソフト取込用の月次集計CSV・日次勤怠CSV、全データJSONバックアップを書き出せます。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. PCフォルダ自動保存（Chrome / Edge推奨）</h3>
+              <p id="data-fs-status">
+                未連携：現在はブラウザ内（localStorage）に自動保存しています。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="btn-pick-folder-data" class="btn btn-primary btn-sm">
+                  保存フォルダを選択
+                </button>
+                <button
+                  type="button"
+                  id="btn-reconnect-folder-data"
+                  class="btn btn-warning btn-sm hidden"
+                >
+                  フォルダへ再接続
+                </button>
+                <button type="button" id="btn-disconnect-folder-data" class="btn btn-sm hidden">
+                  連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. 日次勤怠CSV・月次集計CSVエクスポート</h3>
+              <p>
+                Excelで文字化けしないUTF-8（BOM付）でダウンロードします。freee人事労務・マネーフォワード給与等の取込ベースに活用できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="btn-export-daily-csv" class="btn btn-primary btn-sm">
+                  日次勤怠CSVをダウンロード
+                </button>
+                <button type="button" id="btn-export-summary-csv" class="btn btn-secondary btn-sm">
+                  メンバー別集計CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSONバックアップ保存・復元</h3>
+              <p>
+                全勤怠レコードとメンバー・勤務区分マスタを丸ごとJSONファイルで保存／復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="btn-export-json" class="btn btn-sm">
+                  JSONを書き出す
+                </button>
+                <label class="btn btn-sm file-label">
+                  JSONから復元
+                  <input
+                    type="file"
+                    id="input-import-json"
+                    accept=".json,application/json"
+                    hidden
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div class="data-box danger-box">
+              <h3>4. サンプル再投入・全データ初期化</h3>
+              <p>
+                リアルな小規模チームサンプル6件へ戻すか、全勤怠レコードを0件へ初期化します（確認ダイアログが表示されます）。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="btn-reseed-sample" class="btn btn-warning btn-sm">
+                  サンプル6件を再投入
+                </button>
+                <button type="button" id="btn-reset-all" class="btn btn-danger btn-sm">
+                  勤怠レコードを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/hrmos-kintai-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <p class="footer-disclaimer">
+          免責事項：本アプリは無料体験・社内検証用の参考アプリです。入力されたデータはご利用のブラウザ内または選択したPCフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。実働時間・残業時間等の集計値は簡易計算であり、労働基準法に基づく法定労働時間・休憩・36協定・割増賃金・給与計算の最終確認は必ず社労士または労務担当者で行ってください。本アプリの利用により生じたデータ消失・集計誤り・損害等について開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。
+        </p>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>店舗・会社ホームページ編集＆1ファイルHTML出力ビルダー｜Jimdo代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Jimdo代替の無料動作体験版。店舗・小規模法人のホームページ構成（こだわり・メニュー・営業時間・アクセス）を編集し、そのまま公開できる1ファイル完結HTMLをブラウザ内で即出力できます。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Jimdo代替・無料体験版</span>
+          <h1 class="brand-title">店舗・会社ホームページ編集＆1ファイルHTML出力ビルダー</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-new">
+            ＋ 新規サイトを作成
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="btn-bar-connect">
+            フォルダ自動保存を接続
+          </button>
+          <button type="button" class="btn btn-sm btn-warning hidden" id="btn-bar-reconnect">
+            フォルダへ再接続
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前のご注意：</strong>
+        本ツールは<strong>ブラウザ内完結</strong>で動作し、入力データの<strong>外部送信は一切ありません</strong>。
+        書き出した1ファイルHTMLを自社サイトとして一般公開するには、Cloudflare
+        Pages・Netlify・レンタルサーバー等へのアップロードが必要です（本体験版URLをそのままお客様へ共有しても公開ホームページとしては表示されません）。ご利用は<strong>自己責任</strong>とし、<strong>個別サポート対象外</strong>となります。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="list">
+          🏠 サイト一覧・プレビュー
+        </button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ ホームページ作成・編集</button>
+        <button type="button" class="tab-btn" data-tab="master">🎨 業種テンプレート＆配色</button>
+        <button type="button" class="tab-btn" data-tab="data">💾 保存・CSV・初期化</button>
+      </nav>
+
+      <!-- Tab 1: サイト一覧・プレビュー -->
+      <section id="tab-list" class="tab-panel" data-panel="list">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">管理サイト数</div>
+            <div class="kpi-value is-primary" id="kpi-total">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">公開準備完了</div>
+            <div class="kpi-value is-success" id="kpi-ready">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">作成中・下書き</div>
+            <div class="kpi-value is-warning" id="kpi-draft">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">合計メニュー・強み項目</div>
+            <div class="kpi-value" id="kpi-items">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">ホームページ検索・絞り込み</h2>
+              <p class="card-subtitle">
+                店舗名・会社名・キャッチコピー・メニュー・所在地から横断検索できます
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-filter-reset">条件をクリア</button>
+          </div>
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-search">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-search"
+                placeholder="例：ベーカリー、工務店、歯科、世田谷..."
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-category">業種カテゴリ</label>
+              <select id="filter-category">
+                <option value="">すべて</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="">すべて</option>
+                <option value="公開準備完了">公開準備完了</option>
+                <option value="作成中">作成中</option>
+                <option value="下書き">下書き</option>
+              </select>
+            </div>
+          </div>
+          <div class="status-chips" id="status-chips" aria-label="ステータスクイック絞り込み"></div>
+        </div>
+
+        <div id="site-list-container" class="record-list"></div>
+      </section>
+
+      <!-- Tab 2: ホームページ作成・編集 -->
+      <section id="tab-form" class="tab-panel hidden" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規ホームページを作成</h2>
+              <p class="card-subtitle">
+                店舗・会社情報を入力すると、ナビゲーション付きの1ファイル完結HTMLを即プレビュー・書き出しできます
+              </p>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-form-preview">
+                👁 入力内容でプレビュー
+              </button>
+            </div>
+          </div>
+
+          <div id="site-edit-banner" class="edit-banner hidden">
+            <span id="site-edit-banner-text">編集中：</span>
+            <button type="button" class="btn btn-sm" id="btn-site-edit-cancel">
+              編集をキャンセルして新規作成へ
+            </button>
+          </div>
+
+          <div class="template-helper-box">
+            <div class="field-group">
+              <label class="field-label" for="form-template-select">
+                業種テンプレートから入力補助（任意）
+              </label>
+              <div class="template-helper-row">
+                <select id="form-template-select">
+                  <option value="">業種テンプレートを選択...</option>
+                </select>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-apply-template">
+                  テンプレートを反映
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <form id="site-form" novalidate>
+            <input type="hidden" id="site-id" />
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="site-name">
+                  店舗名・会社名（サイトタイトル）<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="site-name"
+                  required
+                  placeholder="例：ベーカリー＆カフェ 麦の穂"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="site-category">
+                  業種カテゴリ<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="site-category"
+                  list="category-suggestions"
+                  required
+                  placeholder="例：飲食・カフェ、医療・クリニック、建設・リフォーム"
+                />
+                <datalist id="category-suggestions"></datalist>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="site-status">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="site-status" required>
+                  <option value="公開準備完了">公開準備完了</option>
+                  <option value="作成中">作成中</option>
+                  <option value="下書き">下書き</option>
+                </select>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="site-catchcopy">
+                  メインキャッチコピー<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="site-catchcopy"
+                  required
+                  placeholder="例：毎朝6時に焼き上げる、国産小麦と天然酵母のやさしいパン。"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="site-about">店舗・会社のご紹介（リード文）</label>
+                <textarea
+                  id="site-about"
+                  rows="3"
+                  placeholder="例：世田谷の住宅街で12年愛される町のパン屋です。北海道産小麦と自家製天然酵母を使い、小さなお子様からご年配の方まで毎日食べたくなるパンを焼いています。"
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="site-strengths">
+                  こだわり・選ばれる理由（改行区切り／「見出し｜説明」形式）
+                </label>
+                <textarea
+                  id="site-strengths"
+                  rows="4"
+                  placeholder="北海道産小麦100%使用｜香り高い春よ恋を独自ブレンドし、もっちり食感に仕上げます。&#10;毎朝焼きたてをご提供｜朝7時の開店からランチタイムまで順次焼き上げます。"
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="site-menus">
+                  メニュー・サービス料金（改行区切り／「項目名｜料金・説明」形式）
+                </label>
+                <textarea
+                  id="site-menus"
+                  rows="4"
+                  placeholder="天然酵母の角食パン（1斤）｜420円（税込）※毎朝8時焼き上がり&#10;季節野菜のフォカッチャ｜340円（税込）"
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="site-hours">営業時間・定休日</label>
+                <input
+                  type="text"
+                  id="site-hours"
+                  placeholder="例：7:00〜18:00（定休日：水曜・第2木曜）"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="site-phone">電話番号</label>
+                <input type="text" id="site-phone" placeholder="例：03-5432-1098" />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="site-address">所在地・アクセス</label>
+                <input
+                  type="text"
+                  id="site-address"
+                  placeholder="例：東京都世田谷区桜新町2-14-8（東急田園都市線 桜新町駅 徒歩4分）"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="site-cta-text">お問い合わせボタン文言</label>
+                <input
+                  type="text"
+                  id="site-cta-text"
+                  placeholder="例：ご予約・お問い合わせはこちら"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="site-cta-url">お問い合わせリンクURL</label>
+                <input
+                  type="url"
+                  id="site-cta-url"
+                  placeholder="https://example.com/contact または tel: / mailto:"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="site-color-preset">
+                  ブランド配色プリセットから選択
+                </label>
+                <select id="site-color-preset">
+                  <option value="">カスタム色を使用</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="site-theme-color">
+                  テーマ色（メイン／アクセント）
+                </label>
+                <div class="color-pair-inputs">
+                  <div class="color-input-box">
+                    <span class="color-mini-label">メイン</span>
+                    <input type="color" id="site-theme-color" value="#0f766e" />
+                    <input
+                      type="text"
+                      id="site-theme-color-hex"
+                      value="#0f766e"
+                      maxlength="7"
+                      aria-label="メイン色HEX"
+                    />
+                  </div>
+                  <div class="color-input-box">
+                    <span class="color-mini-label">アクセント</span>
+                    <input type="color" id="site-accent-color" value="#0369a1" />
+                    <input
+                      type="text"
+                      id="site-accent-color-hex"
+                      value="#0369a1"
+                      maxlength="7"
+                      aria-label="アクセント色HEX"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-site-submit">
+                ホームページを保存する
+              </button>
+              <button type="button" class="btn" id="btn-site-reset">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: 業種テンプレート＆配色管理 -->
+      <section id="tab-master" class="tab-panel hidden" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">業種テンプレート管理</h2>
+                <p class="card-subtitle">
+                  店舗・法人業種ごとの定番キャッチやボタン文言を登録し、作成画面から即反映できます
+                </p>
+              </div>
+            </div>
+
+            <div id="template-list" class="master-list"></div>
+
+            <div id="template-edit-banner" class="edit-banner hidden">
+              <span id="template-edit-banner-text">テンプレート編集中</span>
+              <button type="button" class="btn btn-sm" id="btn-template-cancel">キャンセル</button>
+            </div>
+
+            <form id="template-form" class="master-form" novalidate>
+              <input type="hidden" id="template-id" />
+              <div class="field-group">
+                <label class="field-label" for="template-name">
+                  テンプレート名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="template-name"
+                  required
+                  placeholder="例：飲食店・カフェ基本構成"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="template-category">
+                  業種カテゴリ<span class="req">*</span>
+                </label>
+                <input type="text" id="template-category" required placeholder="例：飲食・カフェ" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="template-catchcopy">
+                  デフォルトキャッチコピー<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="template-catchcopy"
+                  required
+                  placeholder="例：地域の皆さまに毎日愛される、手づくりの味と心地よい空間。"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="template-cta">
+                  デフォルトボタン文言<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="template-cta"
+                  required
+                  placeholder="例：お席のご予約・お問い合わせ"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-template-submit">
+                  テンプレートを追加
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">ブランド配色プリセット管理</h2>
+                <p class="card-subtitle">
+                  業種やブランドイメージに合わせたメイン色・アクセント色の組み合わせを管理します
+                </p>
+              </div>
+            </div>
+
+            <div id="color-list" class="master-list"></div>
+
+            <div id="color-edit-banner" class="edit-banner hidden">
+              <span id="color-edit-banner-text">配色プリセット編集中</span>
+              <button type="button" class="btn btn-sm" id="btn-color-cancel">キャンセル</button>
+            </div>
+
+            <form id="color-form" class="master-form" novalidate>
+              <input type="hidden" id="color-id" />
+              <div class="field-group">
+                <label class="field-label" for="color-name">
+                  プリセット名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="color-name"
+                  required
+                  placeholder="例：温もりベーカリーブラウン"
+                />
+              </div>
+              <div class="master-color-grid">
+                <div class="field-group">
+                  <label class="field-label" for="color-main-hex">
+                    メイン色HEX<span class="req">*</span>
+                  </label>
+                  <div class="color-input-box">
+                    <input type="color" id="color-main-picker" value="#0f766e" />
+                    <input
+                      type="text"
+                      id="color-main-hex"
+                      required
+                      value="#0f766e"
+                      maxlength="7"
+                      placeholder="#0f766e"
+                    />
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="color-accent-hex">
+                    アクセント色HEX<span class="req">*</span>
+                  </label>
+                  <div class="color-input-box">
+                    <input type="color" id="color-accent-picker" value="#0369a1" />
+                    <input
+                      type="text"
+                      id="color-accent-hex"
+                      required
+                      value="#0369a1"
+                      maxlength="7"
+                      placeholder="#0369a1"
+                    />
+                  </div>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-color-submit">
+                  配色プリセットを追加
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: 保存・CSV・初期化 -->
+      <section id="tab-data" class="tab-panel hidden" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>📁 フォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge等の対応ブラウザでは、PC上の指定フォルダへ
+              <code>jimdo-daitai-data.json</code>
+              を自動保存できます。非対応ブラウザではブラウザ内（localStorage）に自動保存されます。
+            </p>
+            <div class="storage-detail" id="data-storage-detail"></div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-data-connect">
+                保存フォルダを選択して接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btn-data-disconnect">
+                フォルダ接続を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>📊 CSV書き出し（UTF-8 BOM付き）</h3>
+            <p>
+              管理中の全ホームページデータをExcelで文字化けせずに開けるUTF-8（BOM付き）CSVとして書き出します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">
+                サイト一覧をCSVダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>🔄 JSONバックアップ＆復元</h3>
+            <p>
+              ホームページ一覧・業種テンプレート・配色プリセットの全データを1つのJSONファイルで保存・復元できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">
+                JSONバックアップ保存
+              </button>
+              <label class="btn btn-sm file-upload-label" for="input-import-json">
+                JSONファイルから復元
+                <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>⚠️ サンプル再投入・全データ初期化</h3>
+            <p>
+              動作検証用のサンプルデータ（6件の店舗・会社サイト・4件の業種テンプレート・4件の配色プリセット）へ戻すか、全データを0件に初期化します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="btn-reseed-sample">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all">
+                全データを0件に初期化
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Live HTML Preview Modal -->
+    <div
+      id="preview-modal"
+      class="modal-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="preview-modal-title"
+    >
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <div class="modal-title-wrap">
+            <h2 class="modal-title" id="preview-modal-title">ホームページプレビュー</h2>
+            <span class="modal-subtitle" id="preview-modal-subtitle">
+              そのままサーバーへ公開できる1ファイル完結HTML
+            </span>
+          </div>
+          <div class="modal-controls">
+            <div class="viewport-toggle" role="group" aria-label="表示幅切替">
+              <button type="button" class="btn btn-sm active" id="btn-preview-desktop">PC幅</button>
+              <button type="button" class="btn btn-sm" id="btn-preview-mobile">スマホ幅</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-preview-copy">
+              📋 HTMLコピー
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-preview-download">
+              ⬇ HTML書き出し
+            </button>
+            <button type="button" class="btn btn-sm" id="btn-preview-close" aria-label="閉じる">
+              ✕ 閉じる
+            </button>
+          </div>
+        </div>
+        <div class="modal-body">
+          <div class="preview-stage" id="preview-stage">
+            <iframe
+              id="preview-iframe"
+              title="生成ホームページライブプレビュー"
+              sandbox="allow-same-origin"
+            ></iframe>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <nav class="footer-links" aria-label="関連ページリンク">
+          <a href="/jimdo-ai-jisaku-daitai">📖 Jimdo代替の解説記事を読む</a>
+          <a href="/app-kaihatsu">🛠 無料アプリ開発・体験版一覧</a>
+          <a href="/ai-monetize-lab">🚀 AIマネタイズLab</a>
+        </nav>
+        <p class="footer-disclaimer">
+          ※本アプリはブラウザ内完結の無料体験版です。入力内容は端末内（localStorageまたは指定ローカルフォルダ）のみに保存され、外部サーバーへの送信は行われません。書き出した1ファイルHTMLをWeb公開するには、Cloudflare
+          Pages・Netlify・レンタルサーバー等へご自身でアップロードしてください。本ツールの利用により生じた損害等については自己責任とし、個別サポート対象外となります。
+        </p>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

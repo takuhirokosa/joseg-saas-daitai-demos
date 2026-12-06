@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>メルマガ読者リスト・配信予約＆開封メモ管理ボード｜Benchmark Email代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ブラウザ内完結で動くBenchmark Email代替のメルマガ読者リスト・配信予約＆開封メモ管理ボード無料体験版。PCフォルダ自動保存、CSV出力、JSONバックアップ対応。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Benchmark Email代替・無料体験版</span>
+          <h1 class="brand-title">メルマガ読者リスト・配信予約＆開封メモ管理ボード</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-new">
+            ＋ 新規配信を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先: ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="btn-bar-connect">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="btn-bar-reconnect">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-bar-data">データ管理</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データの<strong>外部送信は一切ありません</strong>。
+        メール一斉送信サーバー機能は含みませんが、メルマガ読者リスト分類・配信予約スケジュール・開封率／クリック率の振り返りメモ台帳としてすぐにお試しいただけます。
+        URL共有による自動同期には非対応です（チーム共有時はJSONまたは共有フォルダ保存をご利用ください）。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. 配信予約・開封メモ一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. 配信の登録・編集
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. 読者リスト管理
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ保存・バックアップ
+        </button>
+      </nav>
+
+      <!-- Tab 1: Campaign List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="メルマガ実績集計">
+          <div class="kpi-card">
+            <div class="kpi-label">登録配信数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">平均開封率</div>
+            <div class="kpi-value is-primary" id="kpi-open-rate">0.0%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">平均クリック率</div>
+            <div class="kpi-value is-accent" id="kpi-click-rate">0.0%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">管理読者総数</div>
+            <div class="kpi-value is-success" id="kpi-list-total">0名</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">配信予約＆開封メモ検索</h2>
+              <p class="card-subtitle">
+                読者リスト・ステータス・件名や開封メモのキーワードで絞り込めます
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-reset-filters">条件をクリア</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-keyword">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-keyword"
+                placeholder="件名・担当者・開封メモ・A/Bテストメモで検索"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-list">対象読者リスト</label>
+              <select id="filter-list"></select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-status">ステータス</label>
+              <select id="filter-status">
+                <option value="all">すべてのステータス</option>
+                <option value="sent">配信済</option>
+                <option value="scheduled">配信予約中</option>
+                <option value="draft">下書き</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="status-chips" aria-label="ステータスクイック切替">
+            <button type="button" class="chip-btn active" data-chip-status="all">すべて</button>
+            <button type="button" class="chip-btn" data-chip-status="sent">配信済</button>
+            <button type="button" class="chip-btn" data-chip-status="scheduled">配信予約中</button>
+            <button type="button" class="chip-btn" data-chip-status="draft">下書き</button>
+          </div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="list-count-text">0件を表示中</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-list-new">
+            ＋ 新規配信を登録
+          </button>
+        </div>
+
+        <div class="record-list" id="campaign-list"></div>
+      </section>
+
+      <!-- Tab 2: Campaign Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規メルマガ配信の登録</h2>
+              <p class="card-subtitle">
+                配信予約日時・対象読者リスト・送信数／開封数／クリック数・振り返りメモを管理します
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="form-edit-banner">
+            <span id="form-edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="btn-cancel-edit">
+              編集をキャンセルして新規作成へ
+            </button>
+          </div>
+
+          <form id="campaign-form" novalidate>
+            <input type="hidden" id="c-id" />
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="c-subject">
+                  メール件名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="c-subject"
+                  placeholder="例：【12月限定】冬期メンテナンス無料点検のご案内"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="c-list">
+                  対象読者リスト<span class="req">*</span>
+                </label>
+                <select id="c-list" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="c-status">
+                  配信ステータス<span class="req">*</span>
+                </label>
+                <select id="c-status" required>
+                  <option value="scheduled">配信予約中</option>
+                  <option value="sent">配信済</option>
+                  <option value="draft">下書き</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="c-date">
+                  配信日 / 予約日<span class="req">*</span>
+                </label>
+                <input type="date" id="c-date" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="c-time">配信時刻（任意）</label>
+                <input type="text" id="c-time" placeholder="例：10:00" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="c-owner">担当者</label>
+                <input type="text" id="c-owner" placeholder="例：広報・佐藤" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="c-sent">送信予定 / 送信数</label>
+                <input type="number" id="c-sent" min="0" value="500" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="c-opened">開封数</label>
+                <input type="number" id="c-opened" min="0" value="0" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="c-clicked">クリック数</label>
+                <input type="number" id="c-clicked" min="0" value="0" />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="c-memo">開封傾向・A/Bテスト・改善メモ</label>
+                <textarea
+                  id="c-memo"
+                  rows="4"
+                  placeholder="例：火曜10時配信で開封率39%。件名に数字と期限を入れたパターンAが勝利。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-submit-campaign">
+                この内容で保存する
+              </button>
+              <button type="button" class="btn" id="btn-reset-form">入力をリセット</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Reader List Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">読者リストの登録・編集</h2>
+              <p class="card-subtitle">
+                既存顧客・展示会名刺・資料請求・休眠顧客などのメルマガ読者リストを整理します
+              </p>
+            </div>
+            <span class="badge badge-neutral" id="list-master-count-badge">0件</span>
+          </div>
+
+          <div class="edit-banner hidden" id="list-edit-banner">
+            <span id="list-edit-banner-text">読者リストを編集中</span>
+            <button type="button" class="btn btn-sm" id="btn-list-cancel">キャンセル</button>
+          </div>
+
+          <form id="list-form" novalidate>
+            <input type="hidden" id="l-id" />
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="l-name">
+                  読者リスト名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="l-name"
+                  placeholder="例：既存法人クライアント（保守契約中）"
+                  required
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="l-count">登録読者数</label>
+                <input type="number" id="l-count" min="0" value="300" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="l-cadence">推奨配信ペース</label>
+                <input type="text" id="l-cadence" placeholder="例：月2回（第1・第3火曜 10時）" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="l-rule">抽出条件・配信ルール</label>
+                <input type="text" id="l-rule" placeholder="例：オプトイン取得済・配信停止除外済" />
+              </div>
+            </div>
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary btn-sm" id="btn-list-submit">
+                読者リストを追加
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">登録済みメルマガ読者リスト</h2>
+            </div>
+          </div>
+          <div class="record-list" id="reader-list-master"></div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>PCフォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge
+              等の対応ブラウザでは、PC内の任意フォルダ（OneDrive・Googleドライブ同期フォルダ含む）を指定し、
+              変更のたびに
+              <code>benchmarkemail-board-data.json</code>
+              へ自動保存できます。非対応ブラウザではブラウザ内（localStorage）へ自動保存されます。
+            </p>
+            <div class="storage-detail" id="data-fs-status">
+              現在の保存先: ブラウザ内保存（localStorage）
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-fs-connect">
+                保存フォルダを選択
+              </button>
+              <button type="button" class="btn btn-warning btn-sm hidden" id="btn-fs-reconnect">
+                前回のフォルダへ再接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btn-fs-disconnect">
+                フォルダ連携を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>CSVエクスポート（UTF-8 BOM付）</h3>
+            <p>
+              配信予約・配信済一覧と開封率・クリック率・メモを、Excelで文字化けせずに開けるCSV形式で書き出します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">
+                CSVをダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>JSONバックアップ＆復元</h3>
+            <p>
+              配信記録と読者リスト定義をまるごとJSONファイルで保存・復元できます。別端末への引き継ぎにも使えます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">
+                JSONバックアップを保存
+              </button>
+              <label class="btn btn-sm file-btn" for="input-import-json">
+                JSONファイルから復元
+              </label>
+              <input
+                type="file"
+                id="input-import-json"
+                accept="application/json,.json"
+                class="hidden"
+              />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>サンプル再投入・全データ初期化</h3>
+            <p>
+              動作検証用に初期サンプルデータ（配信記録6件、読者リスト4件）を再投入したり、全データを0件に初期化できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="btn-reseed-sample">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all">
+                全データを初期化（0件）
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/benchmarkemail-ai-jisaku-daitai">解説記事へ戻る（Benchmark Email代替）</a>
+          <a href="/app-kaihatsu">無料AIアプリ・ツール一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作する無料動作体験版です。入力データの外部送信は行いません。
+          URL共有による自動同期には対応していないため、複数人でのデータ共有時はJSONバックアップや共有フォルダ自動保存をご活用ください。
+          ご利用は自己責任となり、個別サポートおよび動作保証の対象外です。
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

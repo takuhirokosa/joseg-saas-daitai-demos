@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>賃貸管理＆家賃入金消込ボード｜ReDocS代替・無料体験版</title>
+    <meta
+      name="description"
+      content="管理物件・部屋の入居率KPI、賃貸契約の更新時期アラート、月次家賃の入金消込・滞納チェックをブラウザ内完結で試せるReDocS代替の無料体験版アプリ。"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-title">賃貸管理＆家賃消込ワークベンチ</span>
+          <span class="brand-badge">ReDocS代替・無料体験版</span>
+        </div>
+        <nav class="main-tabs" id="main-tabs" aria-label="メインメニュー">
+          <button type="button" class="tab-btn active" data-tab="properties">
+            🏢 物件・部屋一覧
+          </button>
+          <button type="button" class="tab-btn" data-tab="contracts">📑 契約・更新アラート</button>
+          <button type="button" class="tab-btn" data-tab="payments">💴 家賃入金消込</button>
+          <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="notice-banner" role="note" aria-label="ご利用上の注意">
+      <div class="notice-banner-inner">
+        <span class="notice-tag">ブラウザ内保存・外部送信なし</span>
+        <span class="notice-text">
+          入力した物件・契約・家賃データはお使いのブラウザ内（または選んだPCフォルダ）だけに保存され、外部サーバーへ一切送信されません。
+          <strong
+            >この画面から銀行口座への自動照会や入居者へのメール・SMS自動送信は行われません</strong
+          >（実務の督促・更新案内は自社ツールから送信してください）。
+        </span>
+      </div>
+    </div>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <section
+        id="tab-properties"
+        class="tab-panel"
+        aria-label="管理物件・部屋一覧と入居率KPI"
+      ></section>
+      <section
+        id="tab-contracts"
+        class="tab-panel hidden"
+        aria-label="賃貸契約・更新時期アラート"
+      ></section>
+      <section
+        id="tab-payments"
+        class="tab-panel hidden"
+        aria-label="月次家賃入金消込・滞納チェック"
+      ></section>
+      <section id="tab-data" class="tab-panel hidden" aria-label="データ管理"></section>
+    </main>
+
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/redocs-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリは不動産賃貸管理の棚卸し・体験用の参考ツールです。入力された物件台帳・契約情報・入金消込データはご利用のブラウザ内、またはお客様が選択したパソコン内のフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。ブラウザの履歴削除等による消失を防ぐため、PCフォルダ自動保存または定期的なJSONバックアップをご利用ください。家賃滞納・更新通知・オーナー精算等の最終確認は、必ず契約書原本および通帳・会計帳簿と照合のうえ行ってください。本アプリの利用により生じたデータ消失・計算誤り・損害等について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポートには対応しておりません。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

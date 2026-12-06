@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>受領請求書・支払予定管理＆仕訳CSV出力ボード｜バクラク請求書代替・体験版</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">バクラク請求書代替・無料体験版</span>
+          <h1 class="brand-title">受領請求書・支払予定管理＆仕訳CSV出力ボード</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btn-header-new" class="btn btn-primary btn-sm">
+            ＋ 受領請求書を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="storage-bar" class="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <div id="storage-status-text" class="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中
+        </div>
+        <div class="storage-actions">
+          <button type="button" id="btn-pick-folder-top" class="btn btn-sm">
+            PCフォルダ自動保存を設定
+          </button>
+          <button type="button" id="btn-reconnect-folder-top" class="btn btn-warning btn-sm hidden">
+            フォルダへ再接続
+          </button>
+          <button type="button" id="btn-disconnect-folder-top" class="btn btn-sm hidden">
+            フォルダ連携を解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前にご確認ください（ブラウザ内完結・外部送信なし）：</strong>
+        本アプリはブラウザ内だけで動作する無料体験版です。入力した請求書・取引先・仕訳データはご利用のブラウザ（localStorage）または選択したPCフォルダにのみ保存され、外部サーバーへ送信されることはありません。AI-OCR自動読取や銀行API連携振込は含まれません。インボイス番号（適格請求書発行事業者）の有効性確認・電子帳簿保存法対応・仕訳区分の最終判断は、必ず自社経理または顧問税理士にてご確認ください。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="メイン機能タブ">
+        <button
+          type="button"
+          class="tab-btn active"
+          data-tab="list"
+          role="tab"
+          aria-selected="true"
+        >
+          📄 受領一覧・支払予定
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" role="tab" aria-selected="false">
+          ✏️ 請求書登録・仕訳入力
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" role="tab" aria-selected="false">
+          ⚙️ 取引先・科目・承認設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" role="tab" aria-selected="false">
+          💾 仕訳CSV・保存・初期化
+        </button>
+      </nav>
+
+      <!-- Tab 1: 受領一覧・支払予定 -->
+      <section id="panel-list" class="tab-panel" data-panel="list">
+        <div class="kpi-grid" aria-label="支払・承認サマリー">
+          <div class="kpi-card warning">
+            <div class="kpi-label">承認待ち</div>
+            <div id="kpi-pending-amount" class="kpi-value is-warning">¥0</div>
+            <div id="kpi-pending-count" class="kpi-sub">0件</div>
+          </div>
+          <div class="kpi-card accent">
+            <div class="kpi-label">支払予定（承認済）</div>
+            <div id="kpi-approved-amount" class="kpi-value is-accent">¥0</div>
+            <div id="kpi-approved-count" class="kpi-sub">0件</div>
+          </div>
+          <div class="kpi-card success">
+            <div class="kpi-label">支払完了済</div>
+            <div id="kpi-paid-amount" class="kpi-value is-success">¥0</div>
+            <div id="kpi-paid-count" class="kpi-sub">0件</div>
+          </div>
+          <div class="kpi-card danger">
+            <div class="kpi-label">インボイス未登録・要確認</div>
+            <div id="kpi-noinv-count" class="kpi-value is-danger">0件</div>
+            <div id="kpi-noinv-amount" class="kpi-sub">¥0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-grid">
+            <div class="field-group">
+              <label for="filter-query" class="field-label">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-query"
+                placeholder="取引先・摘要・T番号・勘定科目・メモ"
+              />
+            </div>
+            <div class="field-group">
+              <label for="filter-status" class="field-label">承認・支払状況</label>
+              <select id="filter-status">
+                <option value="">すべて</option>
+                <option value="承認待ち">承認待ち</option>
+                <option value="承認済・支払待ち">承認済・支払待ち</option>
+                <option value="支払完了">支払完了</option>
+                <option value="差戻し">差戻し</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="filter-dept" class="field-label">負担部門</label>
+              <select id="filter-dept">
+                <option value="">すべて</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="filter-month" class="field-label">支払予定月</label>
+              <input type="month" id="filter-month" />
+            </div>
+            <div class="field-group filter-reset-wrap">
+              <button type="button" id="btn-reset-filters" class="btn btn-sm">条件クリア</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">受領請求書・支払予定ボード</h2>
+              <p id="list-summary-text" class="card-subtitle">表示中：0件</p>
+            </div>
+            <div class="btn-row">
+              <button type="button" id="btn-quick-journal-csv" class="btn btn-secondary btn-sm">
+                仕訳CSV出力
+              </button>
+              <button type="button" id="btn-quick-new" class="btn btn-primary btn-sm">
+                ＋ 新規登録
+              </button>
+            </div>
+          </div>
+          <div id="bill-list" class="doc-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 請求書登録・仕訳入力 -->
+      <section id="panel-form" class="tab-panel hidden" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 id="form-heading" class="card-title">受領請求書の新規登録</h2>
+              <p class="card-subtitle">
+                取引先マスタを選ぶとインボイス番号・標準勘定科目・振込先口座が自動入力されます。
+              </p>
+            </div>
+            <button type="button" id="btn-cancel-edit" class="btn btn-sm hidden">
+              編集をキャンセル
+            </button>
+          </div>
+
+          <form id="bill-form" class="form-stack">
+            <input type="hidden" id="edit-id" />
+
+            <div class="preset-bar">
+              <div class="field-group">
+                <label for="vendor-preset" class="field-label">
+                  取引先マスタから自動補完（任意）
+                </label>
+                <select id="vendor-preset">
+                  <option value="">-- 取引先を選択すると口座・科目を自動セット --</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field-group">
+                <label for="vendor-name" class="field-label">
+                  請求元（取引先名）<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="vendor-name"
+                  required
+                  placeholder="例：株式会社クラウドクラフト"
+                />
+              </div>
+              <div class="field-group">
+                <label for="invoice-no" class="field-label"> 適格請求書登録番号（T＋13桁） </label>
+                <input
+                  type="text"
+                  id="invoice-no"
+                  placeholder="T1010401099881（免税事業者は空欄）"
+                />
+                <div id="invoice-check-hint" class="field-hint">
+                  空欄の場合は「インボイス未登録・要確認」として表示されます。
+                </div>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field-group">
+                <label for="bill-subject" class="field-label">
+                  内容・摘要（仕訳摘要にも出力）<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="bill-subject"
+                  required
+                  placeholder="例：コーポレートLP制作・レスポンシブ実装費"
+                />
+              </div>
+              <div class="field-group">
+                <label for="bill-status" class="field-label">
+                  承認・支払ステータス<span class="req">*</span>
+                </label>
+                <select id="bill-status" required>
+                  <option value="承認待ち">承認待ち</option>
+                  <option value="承認済・支払待ち">承認済・支払待ち</option>
+                  <option value="支払完了">支払完了</option>
+                  <option value="差戻し">差戻し</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field-group">
+                <label for="account-title" class="field-label">
+                  借方勘定科目<span class="req">*</span>
+                </label>
+                <select id="account-title" required></select>
+              </div>
+              <div class="field-group">
+                <label for="tax-category" class="field-label">
+                  税区分（仕訳用）<span class="req">*</span>
+                </label>
+                <select id="tax-category" required>
+                  <option value="課税仕入 10%">課税仕入 10%</option>
+                  <option value="課税仕入 8%(軽減)">課税仕入 8%(軽減)</option>
+                  <option value="課税仕入 10%(80%控除)">課税仕入 10%(80%控除)</option>
+                  <option value="非課税・対象外">非課税・対象外</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="receive-method" class="field-label">受領経路</label>
+                <select id="receive-method">
+                  <option value="メールPDF">メールPDF</option>
+                  <option value="Webダウンロード">Webダウンロード</option>
+                  <option value="郵送（スキャン済）">郵送（スキャン済）</option>
+                  <option value="回収フォーム">回収フォーム</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field-group">
+                <label for="dept-select" class="field-label">
+                  負担部門<span class="req">*</span>
+                </label>
+                <select id="dept-select" required></select>
+              </div>
+              <div class="field-group">
+                <label for="approver-select" class="field-label">
+                  承認者<span class="req">*</span>
+                </label>
+                <select id="approver-select" required></select>
+              </div>
+              <div class="field-group">
+                <label for="amount" class="field-label">
+                  請求金額（税込・円）<span class="req">*</span>
+                </label>
+                <input type="number" id="amount" min="0" step="1" required placeholder="242000" />
+                <div id="tax-preview" class="field-hint">税抜・消費税の目安を自動表示します</div>
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="field-group">
+                <label for="receive-date" class="field-label">
+                  請求日・受領日<span class="req">*</span>
+                </label>
+                <input type="date" id="receive-date" required />
+              </div>
+              <div class="field-group">
+                <label for="pay-date" class="field-label">
+                  支払予定日<span class="req">*</span>
+                </label>
+                <input type="date" id="pay-date" required />
+              </div>
+              <div class="field-group">
+                <label for="bank-info" class="field-label">振込先口座メモ</label>
+                <input
+                  type="text"
+                  id="bank-info"
+                  placeholder="例：みずほ銀行 渋谷支店 普通 1234567"
+                />
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="bill-memo" class="field-label">
+                経理確認メモ・電帳法保管フォルダ名
+              </label>
+              <textarea
+                id="bill-memo"
+                rows="3"
+                placeholder="例：共有ドライブ /2026-12_受領請求書/20261201_クラウドクラフト_242000.pdf 保管済"
+              ></textarea>
+            </div>
+
+            <div class="btn-row">
+              <button type="submit" class="btn btn-primary">この内容で保存する</button>
+              <button type="button" id="btn-reset-form" class="btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: 取引先・科目・承認設定 -->
+      <section id="panel-master" class="tab-panel hidden" data-panel="master">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">取引先マスタ（インボイス番号・標準科目・振込先）</h2>
+              <p class="card-subtitle">登録しておくと請求書入力時にワンクリックで呼び出せます。</p>
+            </div>
+          </div>
+          <form id="vendor-master-form" class="master-form-grid">
+            <input type="text" id="new-vendor-name" placeholder="取引先名（必須）" required />
+            <input type="text" id="new-vendor-inv" placeholder="インボイス番号（T+13桁）" />
+            <select id="new-vendor-account"></select>
+            <input type="text" id="new-vendor-bank" placeholder="振込先（銀行・支店・口座番号）" />
+            <button type="submit" class="btn btn-primary btn-sm">取引先を追加</button>
+          </form>
+          <div id="vendor-master-list" class="master-list"></div>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">勘定科目マスタ</h2>
+            </div>
+            <form id="account-form" class="inline-form-2">
+              <input type="text" id="new-account-name" placeholder="例：外注費 / 通信費" required />
+              <button type="submit" class="btn btn-primary btn-sm">追加</button>
+            </form>
+            <div id="account-list" class="master-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">負担部門マスタ</h2>
+            </div>
+            <form id="dept-form" class="inline-form-2">
+              <input type="text" id="new-dept-name" placeholder="例：開発部 / 本社管理" required />
+              <button type="submit" class="btn btn-primary btn-sm">追加</button>
+            </form>
+            <div id="dept-list" class="master-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">承認者マスタ</h2>
+            </div>
+            <form id="approver-form" class="inline-form-3">
+              <input type="text" id="new-approver-name" placeholder="氏名" required />
+              <input type="text" id="new-approver-role" placeholder="役職" required />
+              <button type="submit" class="btn btn-primary btn-sm">追加</button>
+            </form>
+            <div id="approver-list" class="master-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: 仕訳CSV・保存・初期化 -->
+      <section id="panel-data" class="tab-panel hidden" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">仕訳CSV出力・PCフォルダ自動保存・データ初期化</h2>
+              <p class="card-subtitle">
+                会計ソフト取込用の仕訳CSV、ネットバンキング照合用の支払予定CSV、全データJSONバックアップを出力できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. PCフォルダ自動保存（Chrome / Edge推奨）</h3>
+              <p id="data-fs-status">
+                未連携：現在はブラウザ内（localStorage）に自動保存しています。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="btn-pick-folder-data" class="btn btn-primary btn-sm">
+                  保存フォルダを選択
+                </button>
+                <button
+                  type="button"
+                  id="btn-reconnect-folder-data"
+                  class="btn btn-warning btn-sm hidden"
+                >
+                  フォルダへ再接続
+                </button>
+                <button type="button" id="btn-disconnect-folder-data" class="btn btn-sm hidden">
+                  連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. 会計仕訳CSV・支払予定CSVエクスポート</h3>
+              <p>
+                Excelで文字化けしないUTF-8（BOM付）で書き出します。freee・マネーフォワード・弥生等の取込ベースに活用できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="btn-export-journal-csv" class="btn btn-primary btn-sm">
+                  仕訳CSVをダウンロード
+                </button>
+                <button type="button" id="btn-export-pay-csv" class="btn btn-secondary btn-sm">
+                  支払予定CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSONバックアップ保存・復元</h3>
+              <p>
+                受領請求書データと取引先・科目・部門・承認者マスタを丸ごとJSON保存／復元します。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="btn-export-json" class="btn btn-sm">
+                  JSONを書き出す
+                </button>
+                <label class="btn btn-sm file-label">
+                  JSONから復元
+                  <input
+                    type="file"
+                    id="input-import-json"
+                    accept=".json,application/json"
+                    hidden
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div class="data-box danger-box">
+              <h3>4. サンプル再投入・全データ初期化</h3>
+              <p>
+                リアルな日本企業サンプル6件へ戻すか、全請求書データを0件へ初期化します（実行前に確認ダイアログが表示されます）。
+              </p>
+              <div class="btn-row">
+                <button type="button" id="btn-reseed-sample" class="btn btn-warning btn-sm">
+                  サンプル6件を再投入
+                </button>
+                <button type="button" id="btn-reset-all" class="btn btn-danger btn-sm">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/bakuraku-seikyusho-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <p class="footer-disclaimer">
+          免責事項：本アプリは無料体験・社内検証用の参考アプリです。入力データはブラウザ内または選択したPCフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。インボイス制度・電子帳簿保存法の要件や会計仕訳・振込金額の最終確認は必ず自社経理または顧問税理士にて行ってください。本アプリの利用により生じたデータ消失・仕訳誤り・振込ミス等の損害について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。
+        </p>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

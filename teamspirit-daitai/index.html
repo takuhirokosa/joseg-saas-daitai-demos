@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>勤怠・工数・申請ボード｜チームスピリット代替・無料体験版</title>
+    <meta
+      name="description"
+      content="月次の勤怠・残業、プロジェクト別の工数、申請・承認の滞留をブラウザ内完結で試せる、チームスピリット代替の無料体験版アプリ。"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-title">勤怠・工数・申請ワークベンチ</span>
+          <span class="brand-badge">チームスピリット代替・無料体験版</span>
+        </div>
+        <nav class="main-tabs" id="main-tabs" aria-label="メインメニュー">
+          <button type="button" class="tab-btn active" data-tab="attendance">⏱️ 勤怠・残業</button>
+          <button type="button" class="tab-btn" data-tab="timesheet">📈 工数・プロジェクト</button>
+          <button type="button" class="tab-btn" data-tab="workflow">✅ 申請・承認</button>
+          <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="notice-banner" role="note" aria-label="ご利用上の注意">
+      <div class="notice-banner-inner">
+        <span class="notice-tag">ブラウザ内保存・外部送信なし</span>
+        <span class="notice-text"
+          >入力した勤怠・工数・申請データはお使いのブラウザ内（または選んだPCフォルダ）だけに保存され、外部サーバーへ一切送信されません。<strong>この画面は打刻・給与計算・法定の労働時間判定を行わず、申請通知メールの自動送信もありません</strong>（社内の目安ラインで早めに気づくための確認用です）。</span
+        >
+      </div>
+    </div>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <section id="tab-attendance" class="tab-panel" aria-label="勤怠・残業"></section>
+      <section
+        id="tab-timesheet"
+        class="tab-panel hidden"
+        aria-label="工数・プロジェクト"
+      ></section>
+      <section id="tab-workflow" class="tab-panel hidden" aria-label="申請・承認"></section>
+      <section id="tab-data" class="tab-panel hidden" aria-label="データ管理"></section>
+    </main>
+
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/teamspirit-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリは勤怠・工数・申請の体験・社内棚卸し用の参考ツールです。画面上の「注意ライン」「警戒ライン」は社内で声をかけるための目安であり、36協定・時間外労働の上限規制・割増賃金・有給休暇の法的な判定ではありません。入力データはご利用のブラウザ内、またはお客様が選択したパソコン内のフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。ブラウザの履歴削除等による消失を防ぐため、PCフォルダ自動保存または定期的なJSONバックアップをご利用ください。個人情報（氏名・勤怠）を扱う場合は自社の規程に従い、労務・給与・法令対応は必ず社会保険労務士等の専門家と確認してください。本アプリの利用により生じたデータ消失・計算誤り・損害等について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポートには対応しておりません。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

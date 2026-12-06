@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Webhook・API連携ワークフロー設計＆GAS/JSコード出力ボード｜n8n代替・動作体験版</title>
+    <meta
+      name="description"
+      content="n8nのワークフロー棚卸し・ノード構成設計・Google Apps Script（GAS）/ Node.jsコード自動生成をブラウザ内完結で試せる無料体験版アプリ。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">n8n代替・無料体験版</span>
+          <h1 class="brand-title">Webhook・API連携ワークフロー設計＆GAS/JSコード出力ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewWorkflowBtn">
+            ＋ 新規ワークフロー設計
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          ブラウザ内保存（localStorage）で稼働中
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="barConnectFolderBtn">
+            保存フォルダを選ぶ
+          </button>
+          <button type="button" class="btn btn-sm btn-warning hidden" id="barReconnectFolderBtn">
+            フォルダを再接続
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="barDisconnectFolderBtn">
+            連携を解除
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力した設計データやメモの<strong>外部送信は一切行いません</strong>。生成されたGAS／Node.jsコードはひな形のため、<strong>必ず自社環境へ貼り付け、シークレット設定と動作テストを行った上で</strong>ご利用ください。APIキーやWebhook
+        URLの本番値は入力しないでください。利用に伴う不具合・損害等は<strong>自己責任</strong>となり、<strong>個別サポート対象外</strong>です。
+      </div>
+
+      <nav class="tab-nav" role="tablist" aria-label="メイン機能メニュー">
+        <button
+          type="button"
+          class="tab-btn active"
+          role="tab"
+          aria-selected="true"
+          data-tab="list"
+        >
+          1. ワークフロー一覧・コード出力
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="form">
+          2. ワークフロー設計・編集
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="master">
+          3. ノード雛形・API接続先マスタ
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="data">
+          4. 保存・バックアップ
+        </button>
+      </nav>
+
+      <!-- Tab 1: List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="主要KPI">
+          <div class="kpi-card">
+            <div class="kpi-label">登録ワークフロー数</div>
+            <div class="kpi-value" id="kpiTotalWorkflows">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">月間想定実行総数</div>
+            <div class="kpi-value is-accent" id="kpiTotalRuns">0 回/月</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">GAS/JS移行済</div>
+            <div class="kpi-value is-success" id="kpiMigratedCount">0 件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">サーバー負荷削減見込</div>
+            <div class="kpi-value is-primary" id="kpiSavedRuns">0 回/月</div>
+            <div class="kpi-note">移行済＋移行候補の合計実行数</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="searchInput">キーワード検索</label>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="ワークフロー名・ノード・API先・メモで検索"
+              />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterTrigger">トリガーノード</label>
+              <select id="filterTrigger">
+                <option value="">すべて</option>
+                <option value="Webhook受信">Webhook受信</option>
+                <option value="Cron定期実行">Cron定期実行</option>
+                <option value="フォーム送信">フォーム送信</option>
+                <option value="メール受信">メール受信</option>
+                <option value="スプレッドシート更新">スプレッドシート更新</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">移行ステータス</label>
+              <select id="filterStatus">
+                <option value="">すべて</option>
+                <option value="移行済">移行済</option>
+                <option value="移行候補">移行候補</option>
+                <option value="n8n継続">n8n継続</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label">&nbsp;</label>
+              <button type="button" class="btn" id="resetFiltersBtn">条件リセット</button>
+            </div>
+          </div>
+
+          <div class="status-chips" id="statusChips" aria-label="ステータス絞り込み"></div>
+        </div>
+
+        <div id="workflowList" class="record-list"></div>
+      </section>
+
+      <!-- Tab 2: Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="formTitle">新規ワークフローの設計</h2>
+              <p class="card-subtitle">
+                トリガー・中間処理・APIアクション先を選ぶだけで、Google Apps Script（GAS）および
+                Node.js（fetch / Express）の実装コードをリアルタイム生成します。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="workflowEditBanner">
+            <span id="workflowEditBannerText">編集中</span>
+            <button type="button" class="btn btn-sm" id="cancelWorkflowEditBtn">
+              編集をやめて新規設計へ
+            </button>
+          </div>
+
+          <div class="template-apply-bar">
+            <label class="field-label" for="applyTemplateSelect">定番ノード雛形から反映：</label>
+            <select id="applyTemplateSelect">
+              <option value="">（テンプレートを選択して反映）</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-secondary" id="applyTemplateBtn">
+              入力欄に反映
+            </button>
+          </div>
+
+          <form id="workflowForm" novalidate>
+            <input type="hidden" id="workflowId" />
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="workflowName">
+                  ワークフロー名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="workflowName"
+                  required
+                  placeholder="例：株式会社〇〇：注文Webhook受信 → 会計API登録＆Slack通知"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="workflowTrigger">
+                  1. トリガーノード<span class="req">*</span>
+                </label>
+                <select id="workflowTrigger" required>
+                  <option value="Webhook受信">Webhook受信</option>
+                  <option value="Cron定期実行">Cron定期実行</option>
+                  <option value="フォーム送信">フォーム送信</option>
+                  <option value="メール受信">メール受信</option>
+                  <option value="スプレッドシート更新">スプレッドシート更新</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="workflowTransform">
+                  2. 中間処理ノード（Code / IF）<span class="req">*</span>
+                </label>
+                <select id="workflowTransform" required>
+                  <option value="JSONマッピング・整形">JSONマッピング・整形</option>
+                  <option value="条件分岐（IFフィルター）">条件分岐（IFフィルター）</option>
+                  <option value="重複チェック・照合">重複チェック・照合</option>
+                  <option value="署名検証・エラーリトライ">署名検証・エラーリトライ</option>
+                  <option value="配列ループ一括処理">配列ループ一括処理</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="workflowAction">
+                  3. アクション・API送信先<span class="req">*</span>
+                </label>
+                <select id="workflowAction" required>
+                  <option value="HTTP Request（REST API）">HTTP Request（REST API）</option>
+                  <option value="Slack通知">Slack通知</option>
+                  <option value="スプレッドシート記録">スプレッドシート記録</option>
+                  <option value="Chatwork通知">Chatwork通知</option>
+                  <option value="LINE通知">LINE通知</option>
+                  <option value="メール送信">メール送信</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="workflowStatus">
+                  移行ステータス<span class="req">*</span>
+                </label>
+                <select id="workflowStatus" required>
+                  <option value="移行候補">移行候補</option>
+                  <option value="移行済">移行済</option>
+                  <option value="n8n継続">n8n継続</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="workflowMonthlyRuns">
+                  月間想定実行数（回/月）<span class="req">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="workflowMonthlyRuns"
+                  min="0"
+                  step="10"
+                  value="600"
+                  required
+                  placeholder="例：1200"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="workflowSchedule">
+                  実行頻度・Cron式<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="workflowSchedule"
+                  required
+                  placeholder="例：リアルタイム（Webhookごと）、0 9 * * 1-5"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="workflowEndpoint">
+                  想定エンドポイント・APIパス（任意・ダミー可）
+                </label>
+                <input
+                  type="text"
+                  id="workflowEndpoint"
+                  placeholder="例：POST /webhook/order-created → https://api.example.jp/v1/deals"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="workflowMemo">処理条件・JSON項目メモ</label>
+                <textarea
+                  id="workflowMemo"
+                  placeholder="例：order_idの重複をシート照合し、金額1万円以上の注文のみSlackとLINEへ通知する。署名ヘッダーX-Signatureを検証する、など"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="workflowSubmitBtn">
+                ワークフローを登録する
+              </button>
+              <button type="button" class="btn" id="workflowResetBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">ライブ自動生成コード（GAS / Node.js 切替）</h3>
+              <p class="card-subtitle">
+                上のノード構成に合わせてリアルタイム生成されます。GAS版・Node.js（JS）版をタブで切り替えてコピーできます。
+              </p>
+            </div>
+            <div class="btn-row">
+              <div class="lang-switch" role="group" aria-label="出力言語の切り替え">
+                <button type="button" class="lang-btn active" id="liveLangGasBtn" data-lang="gas">
+                  GAS (Code.gs)
+                </button>
+                <button type="button" class="lang-btn" id="liveLangJsBtn" data-lang="js">
+                  Node.js (workflow.mjs)
+                </button>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="copyLiveCodeBtn">
+                コードをコピー
+              </button>
+            </div>
+          </div>
+
+          <div class="code-preview-wrap">
+            <div class="code-preview-header">
+              <span id="liveCodeFilename">Code.gs（Google Apps Script）</span>
+              <span id="liveCodeSummary">Webhook受信 → JSONマッピング・整形 → Slack通知</span>
+            </div>
+            <pre class="code-preview-pre"><code id="liveGeneratedCode"></code></pre>
+          </div>
+          <p class="form-hint">
+            ※APIトークン・Webhook
+            URL・署名シークレットはコードへ直書きせず、GASは「スクリプトプロパティ」、Node.jsは環境変数（<code>process.env</code>）で管理してください。
+          </p>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <!-- 定番ノードテンプレート -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">定番ノード雛形（テンプレート）</h2>
+                <p class="card-subtitle">
+                  よく使う「トリガー × 中間処理 ×
+                  アクション」の組み合わせを登録・編集できます。設計フォームからワンクリックで反映可能です。
+                </p>
+              </div>
+            </div>
+
+            <div id="templateList" class="master-list"></div>
+
+            <div class="edit-banner hidden" id="templateEditBanner">
+              <span id="templateEditBannerText">テンプレート編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelTemplateEditBtn">
+                キャンセル
+              </button>
+            </div>
+
+            <form id="templateForm" class="master-form" novalidate>
+              <input type="hidden" id="templateId" />
+              <div class="field-group">
+                <label class="field-label" for="templateName">
+                  テンプレート名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="templateName"
+                  required
+                  placeholder="例：Webhook署名検証 → REST API転送＆エラー通知"
+                />
+              </div>
+              <div class="master-form-grid">
+                <div class="field-group">
+                  <label class="field-label" for="templateTrigger">
+                    トリガー<span class="req">*</span>
+                  </label>
+                  <select id="templateTrigger" required>
+                    <option value="Webhook受信">Webhook受信</option>
+                    <option value="Cron定期実行">Cron定期実行</option>
+                    <option value="フォーム送信">フォーム送信</option>
+                    <option value="メール受信">メール受信</option>
+                    <option value="スプレッドシート更新">スプレッドシート更新</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label class="field-label" for="templateTransform">
+                    中間処理<span class="req">*</span>
+                  </label>
+                  <select id="templateTransform" required>
+                    <option value="JSONマッピング・整形">JSONマッピング・整形</option>
+                    <option value="条件分岐（IFフィルター）">条件分岐（IFフィルター）</option>
+                    <option value="重複チェック・照合">重複チェック・照合</option>
+                    <option value="署名検証・エラーリトライ">署名検証・エラーリトライ</option>
+                    <option value="配列ループ一括処理">配列ループ一括処理</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="templateAction">
+                  アクション先<span class="req">*</span>
+                </label>
+                <select id="templateAction" required>
+                  <option value="HTTP Request（REST API）">HTTP Request（REST API）</option>
+                  <option value="Slack通知">Slack通知</option>
+                  <option value="スプレッドシート記録">スプレッドシート記録</option>
+                  <option value="Chatwork通知">Chatwork通知</option>
+                  <option value="LINE通知">LINE通知</option>
+                  <option value="メール送信">メール送信</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="templateMemo">処理メモ・利用シーン</label>
+                <textarea
+                  id="templateMemo"
+                  placeholder="例：外部決済やECからのWebhookを受け、HMAC署名を検証して基幹APIへ連携する基本構成"
+                ></textarea>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="templateSubmitBtn">
+                  テンプレートを追加
+                </button>
+                <button type="button" class="btn btn-sm" id="templateResetBtn">クリア</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 接続先API・認証メモ -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">API接続先・認証方式メモ</h2>
+                <p class="card-subtitle">
+                  連携するSaaSや社内APIの認証方式・環境変数名の備忘録を管理します（実際のシークレット値は入力しないでください）。
+                </p>
+              </div>
+            </div>
+
+            <div id="endpointList" class="master-list"></div>
+
+            <div class="edit-banner hidden" id="endpointEditBanner">
+              <span id="endpointEditBannerText">接続先編集中</span>
+              <button type="button" class="btn btn-sm" id="cancelEndpointEditBtn">
+                キャンセル
+              </button>
+            </div>
+
+            <form id="endpointForm" class="master-form" novalidate>
+              <input type="hidden" id="endpointId" />
+              <div class="field-group">
+                <label class="field-label" for="endpointName">
+                  サービス / API名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="endpointName"
+                  required
+                  placeholder="例：freee会計API、Shopify Webhook、Slack"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="endpointPurpose">
+                  用途・ベースURLメモ<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="endpointPurpose"
+                  required
+                  placeholder="例：受注データの仕訳自動登録（https://api.freee.co.jp/api/1/deals）"
+                />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="endpointAuthType">
+                  認証方式・環境変数名<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="endpointAuthType"
+                  list="authTypeSuggestions"
+                  required
+                  placeholder="例：Bearerトークン（env: FREEE_ACCESS_TOKEN）"
+                />
+                <datalist id="authTypeSuggestions">
+                  <option value="Incoming Webhook（env: SLACK_WEBHOOK_URL）"></option>
+                  <option value="HMAC-SHA256署名検証（env: WEBHOOK_SECRET）"></option>
+                  <option value="Bearerトークン（env: API_ACCESS_TOKEN）"></option>
+                  <option value="X-ChatWorkToken（env: CHATWORK_API_TOKEN）"></option>
+                  <option value="Channel Access Token（env: LINE_CHANNEL_TOKEN）"></option>
+                  <option value="Google Apps Script 標準認証"></option>
+                </datalist>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="endpointSubmitBtn">
+                  接続先を追加
+                </button>
+                <button type="button" class="btn btn-sm" id="endpointResetBtn">クリア</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-subtitle">
+                すべてのデータはブラウザ内（localStorage）または選択したPCフォルダへ自動保存されます。サーバーへの送信は行いません。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. PCフォルダ自動保存（File System Access API）</h3>
+              <p id="dataFolderDetail">
+                Chrome / Edge 等の対応ブラウザでは、PC内の任意フォルダを選ぶと
+                <code>n8n-daitai-data.json</code>
+                へ変更のたびに自動保存できます。非対応ブラウザでは自動的にブラウザ内保存（localStorage）へフォールバックします。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="dataConnectFolderBtn">
+                  保存フォルダを選ぶ
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-warning btn-sm hidden"
+                  id="dataReconnectFolderBtn"
+                >
+                  フォルダを再接続
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm hidden"
+                  id="dataSaveFolderNowBtn"
+                >
+                  今すぐフォルダへ保存
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="dataDisconnectFolderBtn">
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. ワークフロー一覧のCSV出力（UTF-8 BOM付）</h3>
+              <p>
+                登録中の全ワークフロー（ノード構成・月間実行数・移行ステータス・メモ含む）を、Excelで文字化けしにくいUTF-8（BOM付き）CSVとして書き出します。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">
+                  CSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSONバックアップ保存・復元</h3>
+              <p>
+                ワークフロー・定番ノード雛形・API接続先メモをまとめてJSON形式で保存・復元できます。別PCへの移行や定期バックアップにご活用ください。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportJsonBtn">
+                  JSONを保存
+                </button>
+                <label class="btn btn-sm" for="importJsonInput">JSONから復元</label>
+                <input
+                  type="file"
+                  id="importJsonInput"
+                  accept=".json,application/json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>4. サンプルデータの復元・全データ初期化</h3>
+              <p>
+                体験用の日本企業サンプル（ワークフロー6件・テンプレート3件・API接続先4件）を復元するか、全データを0件に初期化します。実行前に確認ダイアログが表示されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                  サンプルデータを復元
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="resetAllDataBtn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/n8n-ai-jisaku-daitai">n8n代替・AI自作の解説記事に戻る</a>
+          <a href="/app-kaihatsu">業務アプリ開発・相談</a>
+          <a href="/ai-monetize-lab">AIマネタイズ研究室</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本ツールはブラウザ内完結で動作し、入力データの外部送信は一切行いません。生成したGAS／Node.jsコードは必ず自社環境へ貼り付けて動作テストの上でご利用ください。ご利用に伴う結果や損害はすべて自己責任とし、本無料体験版に関する個別サポートは対象外となります。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

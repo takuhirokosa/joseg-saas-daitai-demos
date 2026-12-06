@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>在庫数・入出荷指示・棚卸し管理ボード｜ロジクラ代替・動作体験版</title>
+    <meta
+      name="description"
+      content="ブラウザ内完結で動くロジクラ代替の在庫数・入出荷指示・棚卸し管理ボード無料体験版。PCフォルダ自動保存、CSV出力、JSONバックアップ対応。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">ロジクラ代替・無料体験版</span>
+          <h1 class="brand-title">在庫数・入出荷指示・棚卸し管理ボード</h1>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-header-new">
+            ＋ 新規SKUを登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先: ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm" id="btn-bar-connect">
+            フォルダ自動保存を設定
+          </button>
+          <button type="button" class="btn btn-sm hidden" id="btn-bar-reconnect">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-bar-data">データ管理</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用上の注意：</strong>
+        本アプリは<strong>ブラウザ内完結</strong>で動作し、入力データの<strong>外部送信は一切ありません</strong>。
+        複数倉庫のスマホバーコード同時検品やECモール自動受注連携にはクラウドDB連携が必要ですが、SKU別の在庫数・入出荷指示・発注点アラート・棚卸し確認のたたき台としてすぐにお試しいただけます。
+      </div>
+
+      <nav class="tab-nav" aria-label="メイン機能タブ">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. 在庫・入出荷指示一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. SKU在庫・入出荷登録
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. 倉庫・仕入先設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ保存・バックアップ
+        </button>
+      </nav>
+
+      <!-- Tab 1: Inventory & Shipping List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="在庫・入出荷集計">
+          <div class="kpi-card">
+            <div class="kpi-label">管理SKU数</div>
+            <div class="kpi-value" id="kpi-sku">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">総在庫数</div>
+            <div class="kpi-value is-primary" id="kpi-stock">0点</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">発注点割れアラート</div>
+            <div class="kpi-value is-danger" id="kpi-alert">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">出荷指示待ち総数</div>
+            <div class="kpi-value is-warning" id="kpi-pending-ship">0点</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">在庫数・入出荷指示・棚卸しボード</h2>
+              <p class="card-subtitle">
+                各SKUカードの「+1 入荷」「-1
+                出荷」「棚卸確定」で在庫と棚卸日をワンクリック更新できます
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-reset-filters">条件をクリア</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="filter-keyword">キーワード検索</label>
+              <input
+                type="text"
+                id="filter-keyword"
+                placeholder="SKUコード・商品名・棚番・仕入先・備考で検索"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-warehouse">倉庫・拠点</label>
+              <select id="filter-warehouse"></select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filter-alert">在庫・指示状態</label>
+              <select id="filter-alert">
+                <option value="all">すべて表示</option>
+                <option value="low">発注点割れのみ</option>
+                <option value="shipping">出荷指示あり</option>
+                <option value="unchecked">棚卸未確認</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="category-chips" aria-label="カテゴリクイック絞り込み"></div>
+        </div>
+
+        <div class="list-summary-bar">
+          <span id="list-count-text">0件を表示中</span>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-list-new">
+            ＋ 新規SKUを登録
+          </button>
+        </div>
+
+        <div class="record-list" id="item-list"></div>
+      </section>
+
+      <!-- Tab 2: SKU Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規SKU在庫・入出荷情報の登録</h2>
+              <p class="card-subtitle">
+                品番（SKU）・保管倉庫・棚番・在庫数・発注点・出荷指示数・棚卸し状況を登録できます
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="form-edit-banner">
+            <span id="form-edit-banner-text">編集中</span>
+            <button type="button" class="btn btn-sm" id="btn-cancel-edit">
+              編集をキャンセルして新規作成へ
+            </button>
+          </div>
+
+          <form id="item-form" novalidate>
+            <input type="hidden" id="f-id" />
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label" for="f-sku">SKU／品番<span class="req">*</span></label>
+                <input type="text" id="f-sku" placeholder="例：SKN-LTN-200" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-name">商品名<span class="req">*</span></label>
+                <input
+                  type="text"
+                  id="f-name"
+                  placeholder="例：ボタニカル保湿ローション 200ml"
+                  required
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-category">カテゴリ</label>
+                <input type="text" id="f-category" placeholder="例：スキンケア / アパレル / 資材" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-warehouse"
+                  >保管倉庫・拠点<span class="req">*</span></label
+                >
+                <select id="f-warehouse" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-rack">ロケーション（棚番）</label>
+                <input type="text" id="f-rack" placeholder="例：A-02-3" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-supplier">仕入先・取引先</label>
+                <select id="f-supplier"></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-stock"
+                  >現在在庫数<span class="req">*</span></label
+                >
+                <input type="number" id="f-stock" min="0" value="20" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-reorder"
+                  >発注点（アラート基準）<span class="req">*</span></label
+                >
+                <input type="number" id="f-reorder" min="0" value="10" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-ship-order">出荷指示数（引当待ち）</label>
+                <input type="number" id="f-ship-order" min="0" value="0" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-unit-cost">原価単価（円）</label>
+                <input type="number" id="f-unit-cost" min="0" value="1200" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-audit-status">棚卸しステータス</label>
+                <select id="f-audit-status">
+                  <option value="checked">棚卸済</option>
+                  <option value="unchecked">未確認</option>
+                  <option value="diff">差異あり（要調査）</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="f-audit-date">最終棚卸日</label>
+                <input type="date" id="f-audit-date" />
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="f-memo">入出荷指示・棚卸しメモ</label>
+                <textarea
+                  id="f-memo"
+                  placeholder="例：賞味期限2027-08ロット優先出荷。次回発注リードタイム5営業日。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="btn-row form-actions">
+              <button type="submit" class="btn btn-primary" id="btn-form-submit">
+                SKU在庫を保存する
+              </button>
+              <button type="button" class="btn" id="btn-form-clear">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master Settings -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">倉庫・拠点マスタ</h2>
+                <p class="card-subtitle">自社倉庫・店舗バックヤード・外部委託倉庫を管理</p>
+              </div>
+            </div>
+            <div class="master-list" id="warehouse-master-list"></div>
+            <form id="warehouse-form" class="master-form" novalidate>
+              <input type="hidden" id="mw-id" />
+              <div class="field-group">
+                <label class="field-label" for="mw-name"
+                  >倉庫・拠点名<span class="req">*</span></label
+                >
+                <input type="text" id="mw-name" placeholder="例：名古屋港 第1物流倉庫" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="mw-note">所在地・備考</label>
+                <input
+                  type="text"
+                  id="mw-note"
+                  placeholder="例：常温棚・EC出荷メイン / 担当：吉田"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-mw-submit">
+                  倉庫を追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-mw-cancel">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">仕入先・取引先マスタ</h2>
+                <p class="card-subtitle">発注先のメーカー・卸売業者・リードタイムを管理</p>
+              </div>
+            </div>
+            <div class="master-list" id="supplier-master-list"></div>
+            <form id="supplier-form" class="master-form" novalidate>
+              <input type="hidden" id="ms-id" />
+              <div class="field-group">
+                <label class="field-label" for="ms-name"
+                  >仕入先・取引先名<span class="req">*</span></label
+                >
+                <input type="text" id="ms-name" placeholder="例：株式会社東海パッケージ" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="ms-note">リードタイム・発注メモ</label>
+                <input
+                  type="text"
+                  id="ms-note"
+                  placeholder="例：発注から中2営業日納品 / 最小100枚"
+                />
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-ms-submit">
+                  仕入先を追加
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-ms-cancel">
+                  編集キャンセル
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data Management -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>PCフォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge
+              等の対応ブラウザでは、PC内の任意フォルダ（OneDrive・Googleドライブ同期フォルダ含む）を指定し、変更のたびに
+              <code>logikura-board-data.json</code>
+              へ自動保存できます。非対応ブラウザではブラウザ内（localStorage）へ自動保存されます。
+            </p>
+            <div class="storage-detail" id="data-fs-status">
+              現在の保存先: ブラウザ内保存（localStorage）
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-fs-connect">
+                保存フォルダを選択
+              </button>
+              <button type="button" class="btn btn-warning btn-sm hidden" id="btn-fs-reconnect">
+                前回のフォルダへ再接続
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="btn-fs-disconnect">
+                フォルダ連携を解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>CSVエクスポート（UTF-8 BOM付）</h3>
+            <p>
+              SKU別の現在在庫・発注点・出荷指示数・棚卸し状況を、Excelで文字化けせずに開ける
+              UTF-8（BOM付）CSV形式で出力します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-csv">
+                CSVをダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>JSONバックアップ＆復元</h3>
+            <p>
+              全SKU在庫・入出荷指示・倉庫マスタ・仕入先設定をまるごとJSONファイルで保存・復元できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json">
+                JSONバックアップを保存
+              </button>
+              <label class="btn btn-sm file-btn" for="input-import-json">
+                JSONファイルから復元
+              </label>
+              <input
+                type="file"
+                id="input-import-json"
+                accept="application/json,.json"
+                class="hidden"
+              />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>サンプル再投入・全データ初期化</h3>
+            <p>
+              動作検証用に初期サンプルデータ（SKU
+              6件、倉庫3拠点、仕入先4社）を再投入したり、全データを0件に初期化できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="btn-reseed-sample">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-reset-all">
+                全データを初期化（0件）
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/logikura-ai-jisaku-daitai">解説記事へ戻る（ロジクラ代替）</a>
+          <a href="/app-kaihatsu">無料AIアプリ・ツール一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズラボ</a>
+        </div>
+        <p class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作する無料動作体験版です。入力データの外部送信は行いません。
+          URL共有による自動同期には対応していないため、複数人でのデータ共有時はJSONバックアップや共有フォルダ自動保存をご活用ください。
+          ご利用は自己責任となり、個別サポートおよび動作保証の対象外です。
+        </p>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

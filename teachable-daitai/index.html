@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>オンライン講座カリキュラム＆受講生進捗管理ボード｜Teachable代替・無料体験版</title>
+    <meta
+      name="description"
+      content="Teachable代替として使えるオンライン講座カリキュラム・受講生進捗管理ボードのブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Teachable代替・無料体験版</span>
+          <h1 class="brand-title">オンライン講座カリキュラム＆受講生進捗管理ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 新規講座・受講生を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中・外部送信なし
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm hidden" id="btn-reconnect-folder">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-connect-folder-bar">
+            保存先フォルダを選択
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結・外部送信なし</strong>で動作します。入力データはお使いの端末内（localStorage
+        または選択したPCフォルダ）にのみ保存されます。動画ホスティング・会員ログイン・自動決済の本番運用にはクラウド環境への接続が必要です。まずはオンライン講座のカリキュラム設計と法人・個人受講生の進捗管理のたたき台としてご活用ください。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. 講座・進捗一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. 講座・受講登録
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. カテゴリ・講師設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 講座・進捗一覧 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="講座・進捗サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">登録コース・受講件数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">平均進捗率</div>
+            <div class="kpi-value is-primary" id="kpi-avg-progress">0%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">課題レビュー待ち</div>
+            <div class="kpi-value is-warning" id="kpi-review">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">修了済（100%）</div>
+            <div class="kpi-value is-accent" id="kpi-completed">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">オンライン講座カリキュラム＆受講生進捗一覧</h2>
+              <p class="card-sub">
+                各レッスンのチェックボックスを切り替えると進捗率とステータスが自動で再計算・保存されます。
+              </p>
+            </div>
+          </div>
+
+          <div class="filter-grid">
+            <input
+              type="text"
+              id="filter-query"
+              placeholder="キーワード検索（講座名・企業名・受講生・レッスン名など）"
+              aria-label="キーワード検索"
+            />
+            <select id="filter-category" aria-label="カテゴリ絞り込み">
+              <option value="">すべてのカテゴリ</option>
+            </select>
+            <select id="filter-status" aria-label="ステータス絞り込み">
+              <option value="">すべての進捗状態</option>
+              <option value="未着手">未着手</option>
+              <option value="受講中">受講中</option>
+              <option value="課題レビュー待ち">課題レビュー待ち</option>
+              <option value="修了済">修了済</option>
+            </select>
+          </div>
+
+          <div class="course-list" id="course-list"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 講座・受講登録 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新規オンライン講座・受講生を登録</h2>
+              <p class="card-sub">
+                講座の基本情報とチャプター／レッスン構成をまとめて作成・編集できます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="form-cancel-edit">
+              新規登録に戻る
+            </button>
+          </div>
+
+          <form id="course-form">
+            <input type="hidden" id="edit-id" />
+            <div class="form-grid">
+              <div class="form-group full">
+                <label for="f-title">講座タイトル（必須）</label>
+                <input
+                  type="text"
+                  id="f-title"
+                  required
+                  placeholder="例：生成AI×Excel業務自動化 実践マスター講座"
+                />
+              </div>
+              <div class="form-group">
+                <label for="f-company">受講企業・法人名（必須）</label>
+                <input
+                  type="text"
+                  id="f-company"
+                  required
+                  placeholder="例：株式会社東海ロジスティクス"
+                />
+              </div>
+              <div class="form-group">
+                <label for="f-student">受講生・代表担当者名（必須）</label>
+                <input
+                  type="text"
+                  id="f-student"
+                  required
+                  placeholder="例：営業企画部・木村 隆史 ほか4名"
+                />
+              </div>
+              <div class="form-group">
+                <label for="f-category">講座カテゴリ</label>
+                <select id="f-category"></select>
+              </div>
+              <div class="form-group">
+                <label for="f-instructor">担当講師・メンター</label>
+                <select id="f-instructor"></select>
+              </div>
+              <div class="form-group">
+                <label for="f-price">受講料（円・税込）</label>
+                <input type="number" id="f-price" min="0" step="1000" value="55000" />
+              </div>
+              <div class="form-group">
+                <label for="f-status">進捗ステータス</label>
+                <select id="f-status">
+                  <option value="未着手">未着手</option>
+                  <option value="受講中">受講中</option>
+                  <option value="課題レビュー待ち">課題レビュー待ち</option>
+                  <option value="修了済">修了済</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="f-start">受講開始日</label>
+                <input type="date" id="f-start" />
+              </div>
+              <div class="form-group">
+                <label for="f-deadline">受講期限・修了目標日</label>
+                <input type="date" id="f-deadline" />
+              </div>
+              <div class="form-group full">
+                <label for="f-memo">講座概要・受講生フォローメモ</label>
+                <textarea
+                  id="f-memo"
+                  placeholder="例：第3章のワーク課題提出後に個別フィードバック面談を実施予定。"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="card-header lesson-editor-header">
+              <div>
+                <h3 class="card-title">カリキュラム・レッスン構成</h3>
+                <p class="card-sub">動画・テキスト・ワーク課題を必要な数だけ追加できます。</p>
+              </div>
+              <button type="button" class="btn btn-sm" id="add-lesson-btn">
+                ＋ レッスンを追加
+              </button>
+            </div>
+
+            <div class="lesson-editor-list" id="lesson-editor-list"></div>
+
+            <div class="btn-row form-submit-row">
+              <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                講座・進捗を保存
+              </button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: カテゴリ・講師設定 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <h2 class="card-title">講座カテゴリマスタ</h2>
+            <p class="card-sub">オンライン講座のジャンル分類を自由に追加・削除できます。</p>
+            <div class="master-add-row">
+              <input
+                type="text"
+                id="new-category-input"
+                placeholder="新しいカテゴリ名（例：人事・採用）"
+              />
+              <button type="button" class="btn btn-primary btn-sm" id="add-category-btn">
+                追加
+              </button>
+            </div>
+            <div class="chip-list" id="category-chip-list"></div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">担当講師・メンターマスタ</h2>
+            <p class="card-sub">講座を担当する講師や課題添削メンターを管理できます。</p>
+            <div class="master-add-row">
+              <input
+                type="text"
+                id="new-instructor-input"
+                placeholder="新しい講師名（例：加藤 陽一）"
+              />
+              <button type="button" class="btn btn-primary btn-sm" id="add-instructor-btn">
+                追加
+              </button>
+            </div>
+            <div class="chip-list" id="instructor-chip-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-sub">
+                PCフォルダ自動保存連携や、CSV/JSONの書き出し・復元・初期化がブラウザ内で完結します。
+              </p>
+            </div>
+          </div>
+
+          <div class="data-grid">
+            <div class="data-box">
+              <h3>1. PCフォルダ自動保存（File System Access API）</h3>
+              <p>
+                Chrome / Edge 等でPC内の任意フォルダを選択すると、更新のたびに
+                <code>teachable-daitai-data.json</code>
+                へ自動保存します。未対応ブラウザはlocalStorageへ自動保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-connect-folder">
+                  保存先フォルダを選択
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-save-folder-now">
+                  今すぐフォルダへ保存
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm hidden"
+                  id="btn-disconnect-folder"
+                >
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>2. CSVエクスポート（Excel対応・UTF-8 BOM付）</h3>
+              <p>受講生進捗一覧または全レッスンのカリキュラム明細をExcel対応CSVで出力します。</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="export-csv-btn">
+                  受講進捗CSVをダウンロード
+                </button>
+                <button type="button" class="btn btn-sm" id="export-lessons-csv-btn">
+                  カリキュラム明細CSV
+                </button>
+              </div>
+            </div>
+
+            <div class="data-box">
+              <h3>3. JSONバックアップ保存・復元</h3>
+              <p>全コース・カリキュラム・マスタ設定をJSONファイルで保存・復元できます。</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-sm" id="export-json-btn">
+                  JSONバックアップ保存
+                </button>
+                <label class="btn btn-sm file-btn-label" for="import-json-input">
+                  JSONから復元
+                </label>
+                <input
+                  type="file"
+                  id="import-json-input"
+                  accept="application/json,.json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="data-box danger-zone">
+              <h3>4. サンプル再投入・全データ初期化</h3>
+              <p>
+                動作確認用の日本企業サンプル（6件）を再投入するか、全データを0件に初期化します。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reset-sample-btn">
+                  サンプル6件を再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="reset-empty-btn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

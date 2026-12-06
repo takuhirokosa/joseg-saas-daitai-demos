@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>個人サービス・レッスン申込＆顧客・受講管理台帳｜MOSH代替・無料体験版</title>
+    <meta
+      name="description"
+      content="MOSH代替として使える個人サービス・レッスン申込と顧客・受講管理台帳のブラウザ完結・無料動作体験版です。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">MOSH代替・無料体験版</span>
+          <h1 class="brand-title">個人サービス・レッスン申込＆顧客・受講管理台帳</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="header-new-btn">
+            ＋ 新規申込を登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storage-bar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storage-status-text">
+          保存先：ブラウザ内（localStorage）に自動保存中・外部送信なし
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm hidden" id="btn-reconnect-folder">
+            フォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="btn-connect-folder-bar">
+            保存先フォルダを選択
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意（体験版）：</strong>
+        本アプリは<strong>ブラウザ内完結・外部送信なし</strong>で動作します。入力データはお使いの端末内（localStorage
+        または選択したPCフォルダ）にのみ保存されます。オンライン決済の自動引き落としや顧客向け申込フォームの本番公開には決済連携・サーバー構築が必要です。まずはサービス設計と顧客・受講台帳の運用テストにご活用ください。
+      </div>
+
+      <nav class="tab-nav" aria-label="画面切り替え">
+        <button type="button" class="tab-btn active" data-tab="list" aria-selected="true">
+          1. 申込・受講一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form" aria-selected="false">
+          2. 申込・顧客登録
+        </button>
+        <button type="button" class="tab-btn" data-tab="master" aria-selected="false">
+          3. サービス・決済設定
+        </button>
+        <button type="button" class="tab-btn" data-tab="data" aria-selected="false">
+          4. データ管理
+        </button>
+      </nav>
+
+      <!-- Tab 1: 申込・受講一覧 -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="申込サマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">登録申込件数</div>
+            <div class="kpi-value" id="kpi-total">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">確定売上合計（決済済・継続）</div>
+            <div class="kpi-value is-primary" id="kpi-revenue">¥0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">入金待ち・要フォロー</div>
+            <div class="kpi-value is-warning" id="kpi-pending">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">継続中・受講完了</div>
+            <div class="kpi-value is-accent" id="kpi-active-done">0件</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">サービス申込＆顧客・受講管理ボード</h2>
+              <p class="card-sub">
+                「決済済にする」「受講完了」ボタンでステータスと残回数をワンクリック更新できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="filter-bar">
+            <input
+              type="text"
+              id="filter-search"
+              placeholder="顧客名・法人名・サービス名・メモで検索..."
+              aria-label="キーワード検索"
+            />
+            <select id="filter-service" aria-label="サービス絞り込み">
+              <option value="">すべてのサービス</option>
+            </select>
+            <select id="filter-status" aria-label="ステータス絞り込み">
+              <option value="">すべてのステータス</option>
+              <option value="申込受付（入金待ち）">申込受付（入金待ち）</option>
+              <option value="決済済・予約確定">決済済・予約確定</option>
+              <option value="受講中・継続中">受講中・継続中</option>
+              <option value="受講完了">受講完了</option>
+              <option value="キャンセル">キャンセル</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>受講日時</th>
+                  <th>顧客・法人名</th>
+                  <th>提供サービス・金額</th>
+                  <th>決済・回数</th>
+                  <th>ステータス</th>
+                  <th>カルテ・メモ</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="list-tbody"></tbody>
+            </table>
+          </div>
+          <div class="mobile-cards" id="list-mobile"></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 申込・顧客登録 -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="form-title">新規サービス申込・顧客情報の登録</h2>
+              <p class="card-sub">
+                単発レッスン・月額サブスク・回数コースの申込と顧客カルテをまとめて管理できます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm hidden" id="form-cancel-edit">
+              新規登録に戻る
+            </button>
+          </div>
+
+          <form id="booking-form">
+            <input type="hidden" id="f-id" />
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="f-date">受講予定日・初回実施日 *</label>
+                <input type="date" id="f-date" required />
+              </div>
+              <div class="form-group">
+                <label for="f-time">開始時刻 *</label>
+                <input type="time" id="f-time" required />
+              </div>
+              <div class="form-group">
+                <label for="f-customer">申込者名（ご担当者名） *</label>
+                <input type="text" id="f-customer" placeholder="例：高橋 健一" required />
+              </div>
+              <div class="form-group">
+                <label for="f-company">法人名・屋号（任意）</label>
+                <input type="text" id="f-company" placeholder="例：株式会社あおばフードサービス" />
+              </div>
+              <div class="form-group">
+                <label for="f-email">メールアドレス</label>
+                <input type="email" id="f-email" placeholder="例：k.takahashi@example.jp" />
+              </div>
+              <div class="form-group">
+                <label for="f-service">提供サービス *</label>
+                <select id="f-service" required></select>
+              </div>
+              <div class="form-group">
+                <label for="f-price">請求金額（円・税込） *</label>
+                <input type="number" id="f-price" min="0" step="100" required />
+              </div>
+              <div class="form-group">
+                <label for="f-payment">決済方法 *</label>
+                <select id="f-payment" required></select>
+              </div>
+              <div class="form-group">
+                <label for="f-status">ステータス</label>
+                <select id="f-status">
+                  <option value="申込受付（入金待ち）">申込受付（入金待ち）</option>
+                  <option value="決済済・予約確定">決済済・予約確定</option>
+                  <option value="受講中・継続中">受講中・継続中</option>
+                  <option value="受講完了">受講完了</option>
+                  <option value="キャンセル">キャンセル</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="f-remaining">残り受講回数（0＝完了または月額）</label>
+                <input type="number" id="f-remaining" min="0" value="1" />
+              </div>
+              <div class="form-group full">
+                <label for="f-memo">顧客カルテ・事前ヒアリング・引き継ぎメモ</label>
+                <textarea
+                  id="f-memo"
+                  placeholder="例：Zoom URL送付済み。次回は実践ワーク資料を事前共有予定。"
+                ></textarea>
+              </div>
+            </div>
+            <div class="btn-row form-submit-row">
+              <button type="submit" class="btn btn-primary" id="form-submit-btn">
+                申込・顧客情報を保存
+              </button>
+              <button type="button" class="btn" id="form-reset-btn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: サービス・決済設定 -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">提供サービス・プランマスタ</h2>
+                <p class="card-sub">
+                  単発レッスン・月額サブスク・回数コースのメニューと価格を設定できます。
+                </p>
+              </div>
+            </div>
+            <ul class="master-list" id="service-list"></ul>
+            <div class="master-add-grid">
+              <input
+                type="text"
+                id="new-service-name"
+                placeholder="サービス名（例：SNS運用伴走コンサル）"
+              />
+              <select id="new-service-type" aria-label="提供形態">
+                <option value="単発レッスン">単発レッスン</option>
+                <option value="月額サブスク">月額サブスク</option>
+                <option value="回数コース">回数コース</option>
+                <option value="個別相談">個別相談</option>
+              </select>
+              <input
+                type="number"
+                id="new-service-price"
+                placeholder="価格（円）"
+                value="15000"
+                min="0"
+                step="100"
+              />
+              <button type="button" class="btn btn-primary btn-sm" id="add-service-btn">
+                追加
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">決済方法・入金チャネルマスタ</h2>
+                <p class="card-sub">銀行振込やオンライン決済などの受付手段を管理します。</p>
+              </div>
+            </div>
+            <ul class="master-list" id="payment-list"></ul>
+            <div class="master-add-row">
+              <input
+                type="text"
+                id="new-payment-name"
+                placeholder="決済方法名（例：請求書払い・月末締め）"
+              />
+              <button type="button" class="btn btn-primary btn-sm" id="add-payment-btn">
+                追加
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: データ管理 -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">データ保存・エクスポート・初期化</h2>
+              <p class="card-sub">
+                PCフォルダ自動保存連携や、CSV/JSONの書き出し・復元・初期化がブラウザ内で完結します。
+              </p>
+            </div>
+          </div>
+          <div class="data-actions-grid">
+            <div class="action-box">
+              <h3>1. PCフォルダ自動保存（File System Access API）</h3>
+              <p>
+                Chrome / Edge 等でPC内の任意フォルダを選ぶと、更新のたびに
+                <code>mosh-daitai-data.json</code>
+                へ自動保存します。未対応ブラウザはlocalStorageへ自動保存されます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-connect-folder">
+                  保存先フォルダを選択
+                </button>
+                <button type="button" class="btn btn-sm hidden" id="btn-save-folder-now">
+                  今すぐフォルダへ保存
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-danger btn-sm hidden"
+                  id="btn-disconnect-folder"
+                >
+                  フォルダ連携を解除
+                </button>
+              </div>
+            </div>
+
+            <div class="action-box">
+              <h3>2. CSV出力（Excel対応・UTF-8 BOM付）</h3>
+              <p>
+                申込・顧客台帳またはサービスマスタを、Excelで文字化けしないCSV形式で書き出します。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary btn-sm" id="export-csv-btn">
+                  申込・顧客CSVをダウンロード
+                </button>
+                <button type="button" class="btn btn-sm" id="export-services-csv-btn">
+                  サービスCSVをダウンロード
+                </button>
+              </div>
+            </div>
+
+            <div class="action-box">
+              <h3>3. JSONバックアップ保存・復元</h3>
+              <p>
+                サービス・決済マスタを含む全データをJSONで保存し、別ブラウザや別PCへ復元できます。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-sm" id="export-json-btn">
+                  JSONバックアップ保存
+                </button>
+                <label class="btn btn-sm file-btn-label" for="import-json-file">
+                  JSONから復元
+                </label>
+                <input
+                  type="file"
+                  id="import-json-file"
+                  accept="application/json,.json"
+                  class="hidden"
+                />
+              </div>
+            </div>
+
+            <div class="action-box danger-zone">
+              <h3>4. サンプル再投入・全データ初期化</h3>
+              <p>
+                動作確認用の日本企業・事業者サンプル（6件）を再投入するか、全データを0件に初期化します。
+              </p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-warning btn-sm" id="reset-sample-btn">
+                  サンプル6件を再投入
+                </button>
+                <button type="button" class="btn btn-danger btn-sm" id="reset-empty-btn">
+                  全データを0件に初期化
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

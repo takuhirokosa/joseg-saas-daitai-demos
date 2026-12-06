@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>チーム共有レポート＆KPI配信ワークベンチ｜Looker Studio Pro代替・無料体験版</title>
+    <meta
+      name="description"
+      content="Looker Studio Proのクライアント別マーケティングレポート、チームワークスペース資産管理（担当引継ぎ）、定例配信スケジュール管理をブラウザ内完結で試せる無料体験版アプリ。"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-title">チーム共有レポート＆KPI配信</span>
+          <span class="brand-badge">Looker Studio Pro代替・無料体験版</span>
+        </div>
+        <nav class="main-tabs" id="main-tabs" aria-label="メインメニュー">
+          <button type="button" class="tab-btn active" data-tab="report">
+            📈 レポートビューア
+          </button>
+          <button type="button" class="tab-btn" data-tab="workspace">
+            🗂️ チームワークスペース
+          </button>
+          <button type="button" class="tab-btn" data-tab="schedule">📅 配信予定＆指標入力</button>
+          <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="notice-banner" role="note" aria-label="ご利用上の注意">
+      <div class="notice-banner-inner">
+        <span class="notice-tag">ブラウザ内保存・外部送信なし</span>
+        <span class="notice-text">
+          入力したレポート指標・ワークスペース資産・配信スケジュールはお使いのブラウザ内（または選んだPCフォルダ）だけに保存され、外部サーバーへ一切送信されません。
+          <strong
+            >Google Analytics 4／BigQueryへの自動API接続やメールの自動送信実行は含まれません</strong
+          >（手元のCSVや月次集計値を投入してレポート表示・印刷PDF化・定例報告文生成をお試しください）。
+        </span>
+      </div>
+    </div>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <section
+        id="tab-report"
+        class="tab-panel"
+        aria-label="クライアント・チャネル別レポートビューア"
+      ></section>
+      <section
+        id="tab-workspace"
+        class="tab-panel hidden"
+        aria-label="チームワークスペースとレポート資産管理"
+      ></section>
+      <section
+        id="tab-schedule"
+        class="tab-panel hidden"
+        aria-label="定例配信スケジュールと指標データ入力"
+      ></section>
+      <section id="tab-data" class="tab-panel hidden" aria-label="データ管理"></section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/looker-studio-pro-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリはLooker Studio
+          Pro代替のマーケティング・経営レポート管理の体験用参考ツールです。入力されたデータはご利用のブラウザ内、またはお客様が選択したパソコン内のフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。ブラウザの履歴削除等による消失を防ぐため、PCフォルダ自動保存または定期的なJSONバックアップをご利用ください。本アプリの利用により生じたデータ消失・報告誤り・損害等について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポートには対応しておりません。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>日本語会議録音メモ・AI要約＆決定事項管理ボード｜Rimo Voice代替・動作体験版</title>
+    <meta
+      name="description"
+      content="Rimo Voice代替の無料動作体験版。日本語会議の録音メモ・文字起こし・AI要約・決定事項・宿題をブラウザ内完結で管理し、AI要約用プロンプトコピーや共有テキスト出力を手元で行えます。"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-badge">Rimo Voice代替・無料体験版</span>
+          <h1 class="brand-title">日本語会議録音メモ・AI要約＆決定事項管理ボード</h1>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="headerNewBtn">
+            ＋ 新規録音メモを登録
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="storage-bar" id="storageBar" role="status" aria-live="polite">
+      <div class="storage-bar-inner">
+        <span class="storage-status-text" id="storageStatusText">
+          保存先：ブラウザ内保存（localStorage）
+        </span>
+        <div class="storage-actions">
+          <button type="button" class="btn btn-sm hidden" id="barReconnectBtn">
+            前回のフォルダへ再接続
+          </button>
+          <button type="button" class="btn btn-sm" id="barConnectBtn">
+            📁 ローカルフォルダ自動保存を設定
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <main class="app-main">
+      <div class="notice-banner" role="note">
+        <strong>ご利用前の注意：</strong>
+        本アプリは<strong>ブラウザ内完結・外部送信なし</strong>で動作します（データはブラウザまたは任意指定のPCフォルダのみに保存されます）。音声ファイルの自動文字起こしやAI要約API呼び出しは内蔵しておらず、<strong>Whisper・Gemini・iPhoneボイスメモ等の文字起こしを貼り付け、「AI要約プロンプトコピー」経由で要約・決定事項・宿題を一元管理する</strong>運用を想定しています。ご利用は自己責任とし、個別サポート対象外です。
+      </div>
+
+      <nav class="tab-nav" aria-label="メインナビゲーション">
+        <button type="button" class="tab-btn active" data-tab="list">
+          🎧 録音メモ・AI要約一覧
+        </button>
+        <button type="button" class="tab-btn" data-tab="form">✏️ 録音メモ・要約登録</button>
+        <button type="button" class="tab-btn" data-tab="master">📋 要約テンプレ＆メンバー</button>
+        <button type="button" class="tab-btn" data-tab="data">💾 保存・CSV・初期化</button>
+      </nav>
+
+      <!-- Tab 1: List -->
+      <section class="tab-panel" id="panel-list" data-panel="list">
+        <div class="kpi-grid" aria-label="録音メモサマリー">
+          <div class="kpi-card">
+            <div class="kpi-label">総録音メモ数</div>
+            <div class="kpi-value" id="kpiTotal">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">共有完了</div>
+            <div class="kpi-value is-primary" id="kpiDone">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">未完了の宿題</div>
+            <div class="kpi-value is-warning" id="kpiOpenTodos">0件</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">合計録音時間</div>
+            <div class="kpi-value" id="kpiMinutes">0分</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">絞り込み・横断検索</h2>
+              <p class="card-subtitle">
+                会議名・音声ファイル名・AI要約・決定事項・宿題から横断検索できます。
+              </p>
+            </div>
+            <button type="button" class="btn btn-sm" id="resetFiltersBtn">条件クリア</button>
+          </div>
+
+          <div class="filter-grid">
+            <div class="field-group">
+              <label class="field-label" for="searchInput">キーワード検索</label>
+              <input
+                type="text"
+                id="searchInput"
+                placeholder="例：青葉不動産、経営会議、予約、見積..."
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterCategory">カテゴリ</label>
+              <select id="filterCategory">
+                <option value="">すべて</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterStatus">ステータス</label>
+              <select id="filterStatus">
+                <option value="">すべて</option>
+                <option value="共有完了">共有完了</option>
+                <option value="要約確認中">要約確認中</option>
+                <option value="未整理">未整理</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="filterTodo">宿題状況</label>
+              <select id="filterTodo">
+                <option value="">すべて</option>
+                <option value="open">未完了の宿題あり</option>
+                <option value="done">完了済み／なし</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="status-chips" id="statusChips" aria-label="ステータスクイック絞り込み"></div>
+        </div>
+
+        <div class="list-summary-row">
+          <span class="list-count-text" id="listCountText">表示中：0件</span>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm" id="expandAllBtn">すべて展開</button>
+            <button type="button" class="btn btn-sm" id="collapseAllBtn">すべて折りたたむ</button>
+          </div>
+        </div>
+
+        <div class="record-list" id="recordList"></div>
+      </section>
+
+      <!-- Tab 2: Form -->
+      <section class="tab-panel hidden" id="panel-form" data-panel="form">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="formHeading">新規録音メモ・AI要約の登録</h2>
+              <p class="card-subtitle">
+                文字起こしテキストを貼り付けて「AI要約用プロンプトをコピー」すれば、お使いの生成AIで日本語要約・決定事項をすぐ作成できます。
+              </p>
+            </div>
+          </div>
+
+          <div class="edit-banner hidden" id="editBanner">
+            <span id="editBannerText">録音メモを編集中です</span>
+            <button type="button" class="btn btn-sm" id="cancelEditBtn">
+              編集をキャンセルして新規作成に戻る
+            </button>
+          </div>
+
+          <form id="memoForm" novalidate>
+            <input type="hidden" id="memoId" />
+
+            <div class="template-bar">
+              <div class="field-group">
+                <label class="field-label" for="templateApplySelect">
+                  日本語要約テンプレートを適用（任意）
+                </label>
+                <div class="template-bar-controls">
+                  <select id="templateApplySelect">
+                    <option value="">テンプレートを選択...</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="applyTemplateBtn">
+                    要約枠を挿入
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="field-group form-full">
+                <label class="field-label" for="inputTitle">
+                  会議・録音タイトル<span class="req">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="inputTitle"
+                  required
+                  placeholder="例：株式会社青葉不動産様 賃貸管理システム入替のご提案商談"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputDate">
+                  録音日<span class="req">*</span>
+                </label>
+                <input type="date" id="inputDate" required />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputMinutes">録音時間（分）</label>
+                <input type="number" id="inputMinutes" min="1" max="600" value="35" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputAudioRef">音声ファイル名・保管場所メモ</label>
+                <input
+                  type="text"
+                  id="inputAudioRef"
+                  placeholder="例：20260414_aoba_meeting.m4a（社内NAS/商談録音）"
+                />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputCategory">
+                  カテゴリ<span class="req">*</span>
+                </label>
+                <select id="inputCategory" required></select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputStatus">
+                  ステータス<span class="req">*</span>
+                </label>
+                <select id="inputStatus" required>
+                  <option value="共有完了">共有完了</option>
+                  <option value="要約確認中">要約確認中</option>
+                  <option value="未整理">未整理</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputParticipants">参加者（カンマ区切り）</label>
+                <input
+                  type="text"
+                  id="inputParticipants"
+                  placeholder="例：渡辺 拓海, 小林 恵理, 青葉不動産・森田様"
+                />
+              </div>
+
+              <div class="field-group form-full">
+                <span class="field-label">メンバーマスタからワンクリック追加</span>
+                <div class="member-picker" id="memberPicker"></div>
+              </div>
+
+              <div class="field-group form-full">
+                <div class="label-action-row">
+                  <label class="field-label" for="inputTranscript">
+                    日本語文字起こし本文（貼り付け欄）
+                  </label>
+                  <button type="button" class="btn btn-secondary btn-sm" id="copyAiPromptBtn">
+                    🤖 AI要約用プロンプトをコピー
+                  </button>
+                </div>
+                <textarea
+                  id="inputTranscript"
+                  rows="5"
+                  placeholder="Whisper・Gemini・ボイスメモ等で作成した日本語文字起こしテキストを貼り付けてください。"
+                ></textarea>
+              </div>
+
+              <div class="field-group form-full">
+                <label class="field-label" for="inputSummary">
+                  AI要約（3行要約・論点まとめ／改行区切り）
+                </label>
+                <textarea
+                  id="inputSummary"
+                  rows="4"
+                  placeholder="・現行システムの月額コストと更新作業の手間が最大の課題&#10;・第1フェーズとして契約一覧と更新通知の自動化を6月開始で合意&#10;・概算見積2パターンを今週中に提出予定"
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputDecisions">
+                  決定事項（改行区切り・1行1件）
+                </label>
+                <textarea
+                  id="inputDecisions"
+                  rows="5"
+                  placeholder="例：&#10;移行対象は管理物件320戸のデータから段階開始する&#10;次回デモ確認は4月22日15時に決定"
+                ></textarea>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="inputTodos">
+                  次回アクション・宿題（改行区切り／先頭に [x] で完了）
+                </label>
+                <textarea
+                  id="inputTodos"
+                  rows="5"
+                  placeholder="例：&#10;渡辺：概算見積書（2パターン）を4/17までに送付&#10;[x] 小林：現行CSV出力項目のサンプル受領"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="submitMemoBtn">
+                録音メモを保存する
+              </button>
+              <button type="button" class="btn" id="resetFormBtn">入力をクリア</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: Master -->
+      <section class="tab-panel hidden" id="panel-master" data-panel="master">
+        <div class="master-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">日本語AI要約テンプレート</h2>
+                <p class="card-subtitle">
+                  会議カテゴリごとの要約観点とAIプロンプト指示文を管理します。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="templateList"></div>
+
+            <form class="master-form" id="templateForm" novalidate>
+              <input type="hidden" id="templateId" />
+              <div class="edit-banner hidden" id="templateEditBanner">
+                <span id="templateEditBannerText">テンプレート編集中</span>
+                <button type="button" class="btn btn-sm" id="cancelTemplateEditBtn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="templateName">
+                  カテゴリ名<span class="req">*</span>
+                </label>
+                <input type="text" id="templateName" required placeholder="例：商談" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="templatePrompt">
+                  要約フォーマット・AIプロンプト指示<span class="req">*</span>
+                </label>
+                <textarea
+                  id="templatePrompt"
+                  rows="4"
+                  required
+                  placeholder="例：以下の日本語文字起こしから「顧客課題・合意事項・予算/スケジュール・次回宿題」を箇条書きで要約してください。"
+                ></textarea>
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="submitTemplateBtn">
+                  テンプレートを追加
+                </button>
+                <button type="button" class="btn btn-sm" id="resetTemplateBtn">クリア</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">メンバーマスタ</h2>
+                <p class="card-subtitle">
+                  定例や商談に参加する社内メンバーを登録し、ワンクリックで参加者欄へ追加できます。
+                </p>
+              </div>
+            </div>
+
+            <div class="master-list" id="memberList"></div>
+
+            <form class="master-form" id="memberForm" novalidate>
+              <input type="hidden" id="memberId" />
+              <div class="edit-banner hidden" id="memberEditBanner">
+                <span id="memberEditBannerText">メンバー編集中</span>
+                <button type="button" class="btn btn-sm" id="cancelMemberEditBtn">
+                  キャンセル
+                </button>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="memberName"> 氏名<span class="req">*</span> </label>
+                <input type="text" id="memberName" required placeholder="例：渡辺 拓海" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="memberRole">
+                  部署・役職<span class="req">*</span>
+                </label>
+                <input type="text" id="memberRole" required placeholder="例：法人営業部 課長" />
+              </div>
+
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary btn-sm" id="submitMemberBtn">
+                  メンバーを追加
+                </button>
+                <button type="button" class="btn btn-sm" id="resetMemberBtn">クリア</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Data -->
+      <section class="tab-panel hidden" id="panel-data" data-panel="data">
+        <div class="data-grid">
+          <div class="data-box">
+            <h3>📁 ローカルフォルダ自動保存（File System Access API）</h3>
+            <p>
+              Chrome / Edge等の対応ブラウザでは、PC上の指定フォルダへ
+              <code>rimovoice-daitai-data.json</code>
+              を自動保存できます。未対応ブラウザではlocalStorageへ自動保存されます。
+            </p>
+            <div class="storage-detail" id="fsStateLine">現在の状態：localStorage保存</div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="dataConnectFolderBtn">
+                保存先フォルダを選択
+              </button>
+              <button type="button" class="btn btn-sm hidden" id="dataReconnectFolderBtn">
+                前回のフォルダへ再接続
+              </button>
+              <button type="button" class="btn btn-danger btn-sm hidden" id="dataDisconnectBtn">
+                接続解除
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>📊 CSVエクスポート（UTF-8 BOM付き）</h3>
+            <p>
+              全録音メモ・AI要約・決定事項・宿題をExcelで文字化けせず開けるUTF-8
+              BOM付きCSVとして書き出します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="exportCsvBtn">
+                CSVをダウンロード
+              </button>
+            </div>
+          </div>
+
+          <div class="data-box">
+            <h3>🔄 JSONバックアップ＆復元</h3>
+            <p>
+              録音メモ・要約テンプレート・メンバーマスタをまるごと1つのJSONファイルで保存・復元できます。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary btn-sm" id="exportJsonBtn">
+                JSONバックアップ保存
+              </button>
+              <label class="btn btn-sm file-btn-label" for="importJsonInput">JSONから復元</label>
+              <input
+                type="file"
+                id="importJsonInput"
+                accept=".json,application/json"
+                class="sr-only"
+              />
+            </div>
+          </div>
+
+          <div class="data-box danger-zone">
+            <h3>⚠️ サンプル再投入・全データ初期化</h3>
+            <p>
+              日本企業のリアルなサンプルデータ（録音メモ6件・要約テンプレート4件・メンバー5名）へ戻すか、全データを0件に初期化します。
+            </p>
+            <div class="btn-row">
+              <button type="button" class="btn btn-warning btn-sm" id="reseedSampleBtn">
+                サンプルデータを再投入
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" id="resetAllDataBtn">
+                全データを0件に初期化
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/rimovoice-ai-jisaku-daitai">Rimo Voice代替ツールの解説記事へ</a>
+          <a href="/app-kaihatsu">自作アプリ・体験版一覧</a>
+          <a href="/ai-monetize-lab">AIマネタイズLab</a>
+        </div>
+        <div class="footer-disclaimer">
+          ※本アプリはブラウザ内完結で動作し、入力内容が外部サーバーへ送信されることはありません（localStorageまたは任意指定のローカルフォルダに保存されます）。音声ファイルの自動文字起こしやAI
+          API呼び出しは内蔵しておらず、手元の文字起こしテキストと生成AIを併用して要約・決定事項・宿題を整理する運用を想定しています。ご利用は自己責任とし、個別サポート対象外です。
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>工事写真アルバム＆出来形管理ボード｜蔵衛門クラウド代替・無料体験版</title>
+    <meta
+      name="description"
+      content="蔵衛門クラウド代替の工事別写真アルバム管理・工種仕分け＆施工前後コメント登録・出来形品質チェックをブラウザ内完結で試せる無料体験版アプリ。"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand-area">
+          <span class="brand-title">工事写真アルバム＆出来形管理</span>
+          <span class="brand-badge">蔵衛門クラウド代替・無料体験版</span>
+        </div>
+        <nav class="main-tabs" id="main-tabs" aria-label="メインメニュー">
+          <button type="button" class="tab-btn active" data-tab="albums">📁 工事別アルバム</button>
+          <button type="button" class="tab-btn" data-tab="sort">🏷️ 工種仕分け・前後登録</button>
+          <button type="button" class="tab-btn" data-tab="quality">📏 出来形・品質チェック</button>
+          <button type="button" class="tab-btn" data-tab="data">⚙️ データ管理</button>
+        </nav>
+      </div>
+    </header>
+
+    <div class="notice-banner" role="note" aria-label="ご利用上の注意">
+      <div class="notice-banner-inner">
+        <span class="notice-tag">ブラウザ内保存・外部送信なし</span>
+        <span class="notice-text">
+          登録した工事アルバム・施工前後コメント・出来形測定値はお使いのブラウザ内（または選んだPCフォルダ）だけに保存され、外部サーバーへ一切送信されません。
+          <strong>クラウド同期や電子納品XML（PHOTO.XML）の自動生成は行われません</strong
+          >（現場整理・CSV出力の無料体験版です）。
+        </span>
+      </div>
+    </div>
+
+    <div
+      id="storage-bar"
+      class="storage-bar"
+      role="region"
+      aria-label="データ保存先ステータス"
+    ></div>
+
+    <main class="app-main">
+      <section id="tab-albums" class="tab-panel" aria-label="工事別写真アルバム一覧"></section>
+      <section
+        id="tab-sort"
+        class="tab-panel hidden"
+        aria-label="工種仕分け＆施工前後コメント登録"
+      ></section>
+      <section
+        id="tab-quality"
+        class="tab-panel hidden"
+        aria-label="出来形・品質チェック一覧"
+      ></section>
+      <section id="tab-data" class="tab-panel hidden" aria-label="データ管理"></section>
+    </main>
+
+    <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-links">
+          <a href="/kuraemon-cloud-ai-jisaku-daitai">📖 解説記事に戻る</a>
+          <a href="/app-kaihatsu">🛠️ 自社専用の本番化を相談する</a>
+          <a href="/ai-monetize-lab">🧪 AI自作・改造を学ぶ（ジョセG開発室）</a>
+        </div>
+        <div class="footer-disclaimer">
+          <strong>免責事項・ご利用上の注意：</strong>
+          本アプリは無料体験・社内検証用の参考ツールです。入力されたアルバム情報・施工前後記録・出来形チェック記録はご利用のブラウザ内、またはお客様が選択したパソコン内のフォルダにのみ保存され、開発者のサーバーへ送信されることはありません。公共工事の電子納品基準や信憑性確認が必要な場合は所定の専用システムを併用してください。ブラウザの履歴削除等による消失を防ぐため、PCフォルダ自動保存または定期的なJSONバックアップをご利用ください。本アプリの利用により生じたデータ消失・損害等について、開発者（ジョセG／合同会社オートDXラボ）は一切の責任を負いません。無償公開のため個別サポートには対応しておりません。
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
